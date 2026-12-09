@@ -8,13 +8,17 @@ Guía de despliegue para una VPS. Cubre las dos vías disponibles:
   PostgreSQL + nginx directamente en el host. Detalle en
   [`deploy/VPS-NO-DOCKER.md`](../deploy/VPS-NO-DOCKER.md).
 
-> **Estado de la verificación**: el bundle de despliegue fue validado de forma
-> cerrada en local con el stack real (Django 6.0 + gunicorn + WhiteNoise +
-> PostgreSQL 16), incluida la cabecera `X-Forwarded-Proto` que usa nginx.
-> Lo que **no** pudo verificarse localmente fue la construcción de la imagen
-> Docker, porque esta máquina no tiene Docker instalado. Revisa la sección
-> [Checklist de verificación](#checklist-de-verificación) antes de dar por
-> bueno el deploy.
+> **Estado de la verificación**: el bundle se validó de forma **cerrada en
+> local con el stack real de Docker**: imagen construida, PostgreSQL 16 en
+> contenedor, migraciones aplicadas por el entrypoint, flujo completo de
+> usuario (alta, sesión, ítems, búsqueda en vivo, CSV), estáticos hasheados
+> con gzip y TLS con redirección 301 desde `:80`. Además se validaron las
+> tres configs de nginx (`nginx -t` con la imagen oficial) y la convivencia
+> de **dos apps aisladas** en la misma máquina.
+>
+> La prueba es reproducible: `./scripts/test_docker_stack.sh`. Revisa la
+> sección [Checklist de verificación](#checklist-de-verificación) antes de dar
+> por bueno el deploy en la VPS.
 
 ---
 
@@ -34,6 +38,21 @@ interna de Docker o en localhost si usas systemd.
 
 ## Vía A — Docker Compose
 
+Hay dos variantes según cuántas apps convivan en la VPS:
+
+| Variante | Cuándo usarla | Quién termina el TLS |
+|---|---|---|
+| **A1 — nginx en el host** (recomendada si hay más de una app) | La VPS aloja varias apps | El nginx del host, con certbot |
+| **A2 — nginx en el contenedor** | La VPS es exclusivamente para GearStack | El contenedor, con certbot + volumen `certs` |
+
+La app se despliega igual en ambas; lo que cambia es quién posee los puertos
+80/443 y cómo se enrutan los dominios.
+
+> **Si tu VPS tiene más de una app, usa A1.** Cada app en su propio proyecto
+> de Compose, publicando solo en loopback, y un único nginx en el host que
+> enruta por `server_name`. Guía completa:
+> [`deploy/multiapps/README.md`](../deploy/multiapps/README.md).
+
 ### 1. Preparar el servidor
 
 ```bash
@@ -46,25 +65,42 @@ sudo systemctl enable --now docker
 ```bash
 git clone git@github.com:KmodeException/gearstack.git /opt/gearstack
 cd /opt/gearstack
-cp .env.production.example .env.production
-sudo nano .env.production          # completa los valores
-sudo chmod 600 .env.production
+cp .env.example .env                                # infraestructura
+cp .env.production.example .env.production          # configuracion de la app
+sudo nano .env
+sudo nano .env.production
+sudo chmod 600 .env .env.production
 ```
+
+Hay **dos archivos de entorno** y no se mezclan:
+
+| Archivo | Lo lee | Qué va ahí |
+|---|---|---|
+| `.env` | Docker Compose (interpolación de variables) | `POSTGRES_DB`, `POSTGRES_USER`, `POSTGRES_PASSWORD`, `APP_PORT`, `COMPOSE_PROJECT_NAME` |
+| `.env.production` | La app (servicio `app`, vía `env_file`) | `DJANGO_SECRET_KEY`, `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `BILLING_*`, flags de seguridad |
+
+> [!WARNING]
+> `POSTGRES_PASSWORD` va en **`.env`**, no en `.env.production`. El
+> servicio `db` la recibe por interpolación de Compose; `env_file` solo
+> aplica al servicio `app`. Si la dejas solo en `.env.production`, Compose
+> aborta con `define POSTGRES_PASSWORD en .env.production`.
 
 En `.env.production` **obligatorio**:
 
 - `DJANGO_SECRET_KEY` — genera una con
   `python3 -c "import secrets; print(secrets.token_urlsafe(64))"`
-- `POSTGRES_PASSWORD` — contraseña de la base (la usa el servicio `db`)
 - `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` — con tu dominio **https**
 - `BILLING_WEBHOOK_SECRET` — el secreto que entrega el proveedor de pagos
 
-### 3. Nginx y dominio
+En `.env` **obligatorio**:
 
-Edita `deploy/nginx.conf` y reemplaza `gearstack.tudominio.cl` por tu
-dominio real (aparece en dos líneas `server_name`).
+- `POSTGRES_PASSWORD` — contraseña de la base de datos
+- `APP_PORT` — puerto de loopback donde publica la app (8000 por defecto;
+  cámbialo si otra app ya lo usa)
+- `COMPOSE_PROJECT_NAME` — nombre del proyecto (`gearstack`). Es lo que
+  aísla contenedores, red y volumenes de las demás apps de la VPS.
 
-### 4. Construir y levantar
+### 3. Construir y levantar
 
 ```bash
 cd /opt/gearstack
@@ -76,18 +112,42 @@ docker compose up -d
 docker compose ps
 ```
 
-### 5. Certificado TLS
+El servicio `app` queda escuchando en `127.0.0.1:$APP_PORT`. Comprueba:
 
 ```bash
+curl -s http://127.0.0.1:$APP_PORT/health/     # status: ok
+```
+
+### 4. TLS y dominio — variante A1 (nginx en el host)
+
+```bash
+sudo cp deploy/multiapps/nginx-gearstack.conf /etc/nginx/sites-available/gearstack
+sudo nano /etc/nginx/sites-available/gearstack   # server_name y 127.0.0.1:PUERTO
+sudo ln -s /etc/nginx/sites-available/gearstack /etc/nginx/sites-enabled/
+sudo certbot --nginx -d tudominio.cl -d www.tudominio.cl
+sudo nginx -t && sudo systemctl reload nginx
+```
+
+### 5. TLS y dominio — variante A2 (nginx en el contenedor)
+
+Edita `deploy/nginx.conf` y reemplaza `gearstack.tudominio.cl` por tu
+dominio real (aparece en dos líneas `server_name`).
+
+```bash
+docker compose -f docker-compose.yml -f docker-compose.tls.yml build
+docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+
 sudo mkdir -p /opt/gearstack/deploy/certs
-docker compose run --rm --entrypoint sh app -c "true"   # ensure image present
 sudo certbot certonly --webroot -w /opt/gearstack/deploy/certs \
   -d tudominio.cl -d www.tudominio.cl
-# copia los archivos al volumen de nginx
 sudo cp /etc/letsencrypt/live/tudominio.cl/fullchain.pem /opt/gearstack/deploy/certs/
 sudo cp /etc/letsencrypt/live/tudominio.cl/privkey.pem  /opt/gearstack/deploy/certs/
-docker compose restart nginx
+docker compose -f docker-compose.yml -f docker-compose.tls.yml restart nginx
 ```
+
+> El override `docker-compose.tls.yml` es el único que publica 80/443 desde
+> un contenedor. **No lo uses en una VPS multi-app**: el segundo despliegue
+> fallaría con `port is already allocated`.
 
 ### 6. Datos de demostración (opcional)
 
@@ -124,6 +184,36 @@ sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/gearstack
 sudo ln -s /etc/nginx/sites-available/gearstack /etc/nginx/sites-enabled/
 sudo nginx -t && sudo systemctl reload nginx
 ```
+
+---
+
+## VPS con varias apps
+
+Si la VPS aloja **más de una aplicación**, aplica la variante **A1** (nginx en
+el host). Cada app es un proyecto Compose propio que publica solo en loopback,
+y el nginx del host enruta por dominio.
+
+```text
+            nginx del host  (único, en 80/443)
+           /        |          \n      app1.cl   app2.cl     app3.cl
+         |        |           |
+  127.0.0.1:8000  :8001       :8002
+         |        |           |
+   proyecto gearstack | otro | otro   (redes y volúmenes aislados)
+```
+
+Reglas que evitan los conflictos:
+
+| Regla | Por qué |
+|---|---|
+| Un `COMPOSE_PROJECT_NAME` por app | Aísla contenedores, red y volúmenes |
+| Un `APP_PORT` distinto por app | Evita el choque de puertos en loopback |
+| Publicar solo en `127.0.0.1` | Nadie de internet alcanza el puerto de la app |
+| Nunca publicar 80/443 desde un contenedor | El nginx del host los posee |
+| `X-Forwarded-Proto $scheme` en el server block | Sin eso, bucle de redirecciones 301 |
+
+Guía completa, con los archivos de ejemplo y el troubleshooting:
+[`deploy/multiapps/README.md`](../deploy/multiapps/README.md).
 
 ---
 

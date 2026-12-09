@@ -17,7 +17,7 @@ exportación a CSV. Construido con Django + HTMX + Tailwind, en español.
 | Base de datos | SQLite (desarrollo) · PostgreSQL 16 (producción) |
 | Frontend | Django Templates · HTMX 1.9 · Tailwind CSS 3 |
 | Estáticos | WhiteNoise (con manifiesto y gzip) |
-| Servidor | Gunicorn (gthread) detrás de nginx |
+| Servidor | Gunicorn (workers sync) detrás de nginx |
 | Despliegue | Docker Compose (VPS) o systemd nativo |
 
 ---
@@ -63,9 +63,13 @@ gearstack/
 ├── templates/              # base, landing, dashboard, modales, upgrade
 ├── static/                 # css/js locales
 ├── deploy/                 # nginx, systemd y guia VPS sin Docker
-├── scripts/verify_deploy.sh
+│   └── multiapps/          # topologia para VPS con varias apps
+├── scripts/
+│   ├── verify_deploy.sh    # chequeos de Django contra la config de produccion
+│   └── test_docker_stack.sh  # prueba end-to-end del stack Docker en local
 ├── Dockerfile
-├── docker-compose.yml
+├── docker-compose.yml       # stack base (db + app) pensado para multi-app
+├── docker-compose.tls.yml   # override: nginx con TLS dentro del contenedor
 └── requirements.txt
 ```
 
@@ -99,8 +103,8 @@ ni modificar datos de otro tenant (cubierto por tests).
 - **Exportación a CSV** respetando los filtros activos.
 - **Plan gratuito limitado a 30 ítems**, con muro de pago y redirección a la
   pantalla de upgrade.
-- **Activación Pro por webhook** con verificación de firma HMAC
-  (Lemon Squeezy y Stripe soportados).
+- **Activación Pro por webhook** con verificación de firma (Flow y Mercado
+  Pago, los que funcionan desde Chile; también Stripe y Lemon Squeezy).
 
 ---
 
@@ -137,7 +141,7 @@ Un webhook firmado correctamente pero sin credenciales del proveedor devuelve
 uv run python manage.py test
 ```
 
-43 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
+50 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
 límite del plan gratuito, exportación CSV y webhooks de facturación.
 
 ---
@@ -154,16 +158,22 @@ pago funcionan desde Chile y el orden de puesta en marcha) ver
 Resumen con Docker:
 
 ```bash
-cp .env.production.example .env.production   # y completa los valores
+cp .env.example .env                                # infraestructura
+cp .env.production.example .env.production          # config de la app
 docker compose build
 docker compose run --rm app python manage.py createsuperuser
 docker compose up -d
 ```
 
+En una VPS con **más de una app**, cada una va en su propio proyecto Compose
+(publicando solo en loopback) y un único nginx en el host enruta por dominio.
+Guía: [`deploy/multiapps/README.md`](deploy/multiapps/README.md).
+
 Verificación previa o posterior al despliegue:
 
 ```bash
-./scripts/verify_deploy.sh
+./scripts/verify_deploy.sh      # chequeos de Django contra la config de produccion
+./scripts/test_docker_stack.sh  # prueba end-to-end del stack Docker en local
 ```
 
 ---
