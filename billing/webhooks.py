@@ -13,6 +13,7 @@ import json
 import logging
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_not_required
 from django.http import HttpResponse, JsonResponse
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
@@ -122,6 +123,7 @@ def _extract_period_end(data: dict):
         return None
 
 
+@login_not_required
 @csrf_exempt
 @require_POST
 def billing_webhook(request):

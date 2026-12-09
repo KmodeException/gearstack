@@ -3,21 +3,29 @@
 from django.conf import settings
 from django.contrib import admin
 from django.contrib.auth.decorators import login_not_required
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.urls import include, path
+
+
+def _landing_context():
+    return {
+        "price_label": settings.BILLING_PRO_PRICE_LABEL,
+        "free_plan_limit": settings.FREE_PLAN_ITEM_LIMIT,
+    }
+
+
+@login_not_required
+def home(request):
+    """Entry point: marketing page for visitors, dashboard for members."""
+    if request.user.is_authenticated:
+        return redirect("inventory:dashboard")
+    return render(request, "landing.html", _landing_context())
 
 
 @login_not_required
 def landing(request):
-    """Public landing page."""
-    return render(
-        request,
-        "landing.html",
-        {
-            "price_label": settings.BILLING_PRO_PRICE_LABEL,
-            "free_plan_limit": settings.FREE_PLAN_ITEM_LIMIT,
-        },
-    )
+    """Public landing page (always the marketing page)."""
+    return render(request, "landing.html", _landing_context())
 
 
 @login_not_required
@@ -27,10 +35,11 @@ def health(request):
 
 
 urlpatterns = [
-    path("", landing, name="landing"),
+    path("", home, name="home"),
+    path("landing/", landing, name="landing"),
     path("health/", health, name="health"),
     path("accounts/", include("accounts.urls")),
     path("billing/", include("billing.urls")),
-    path("", include("inventory.urls")),
+    path("inventario/", include("inventory.urls")),
     path("admin/", admin.site.urls),
 ]

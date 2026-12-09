@@ -1,0 +1,80 @@
+<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+     hx-on:click-outside="this.remove()">
+    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
+         hx-on:click="event.stopPropagation()">
+        <div class="mb-5 flex items-start justify-between">
+            <h2 class="text-lg font-bold text-slate-900">
+                {% if item %}Editar ítem{% else %}Nuevo ítem{% endif %}
+            </h2>
+            <button type="button" hx-get="#" hx-target="this" hx-swap="outerHTML"
+                    class="text-slate-400 hover:text-slate-700" onclick="this.closest('.fixed').remove()">✕</button>
+        </div>
+
+        <form method="post"
+              {% if item %}action="{% url 'inventory:item_update' item.pk %}"
+              hx-post="{% url 'inventory:item_update' item.pk %}"
+              hx-target="#item-table-body" hx-swap="innerHTML"
+              {% else %}action="{% url 'inventory:item_create' %}"
+              hx-post="{% url 'inventory:item_create' %}"
+              hx-target="#item-table-body" hx-swap="innerHTML"
+              {% endif %}>
+            {% csrf_token %}
+
+            {% if form.non_field_errors %}
+                <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div class="space-y-4">
+                <div>
+                    <label for="{{ form.name.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Nombre</label>
+                    {{ form.name }}
+                    {% if form.name.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.name.errors.0 }}</p>{% endif %}
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="{{ form.category.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Categoría</label>
+                        {{ form.category }}
+                    </div>
+                    <div>
+                        <label for="{{ form.status.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Estado</label>
+                        {{ form.status }}
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                        <label for="{{ form.sku_or_serial.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">SKU / Nº de serie</label>
+                        {{ form.sku_or_serial }}
+                    </div>
+                    <div>
+                        <label for="{{ form.quantity.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Cantidad</label>
+                        {{ form.quantity }}
+                        {% if form.quantity.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.quantity.errors.0 }}</p>{% endif %}
+                    </div>
+                </div>
+
+                <div>
+                    <label for="{{ form.assigned_to.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Asignado a</label>
+                    {{ form.assigned_to }}
+                </div>
+
+                <div>
+                    <label for="{{ form.notes.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Notas</label>
+                    {{ form.notes }}
+                </div>
+            </div>
+
+            <div class="mt-6 flex justify-end gap-3">
+                <button type="button" onclick="this.closest('.fixed').remove()"
+                        class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
+                <button type="submit"
+                        class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                    {% if item %}Guardar cambios{% else %}Agregar ítem{% endif %}
+                </button>
+            </div>
+        </form>
+    </div>
+</div>

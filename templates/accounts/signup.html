@@ -1,0 +1,68 @@
+{% extends "base.html" %}
+
+{% block title %}Crear cuenta - GearStack{% endblock %}
+
+{% block content %}
+<main class="mx-auto flex min-h-[70vh] max-w-md flex-col justify-center px-4 py-12">
+    <div class="rounded-2xl border border-slate-200 bg-white p-8 shadow-sm">
+        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Crea tu cuenta</h1>
+        <p class="mt-2 text-sm text-slate-500">Gratis hasta 30 ítems. Sin tarjeta de crédito.</p>
+
+        <form method="post" class="mt-6 space-y-4">
+            {% csrf_token %}
+            {% if form.non_field_errors %}
+                <div class="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                    {{ form.non_field_errors }}
+                </div>
+            {% endif %}
+
+            <div>
+                <label for="{{ form.email.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Email</label>
+                <input type="email" name="email" id="{{ form.email.id_for_label }}" required
+                       value="{{ form.email.value|default:'' }}" autocomplete="email"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                {% if form.email.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.email.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div>
+                <label for="{{ form.full_name.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Nombre o empresa</label>
+                <input type="text" name="full_name" id="{{ form.full_name.id_for_label }}"
+                       value="{{ form.full_name.value|default:'' }}" autocomplete="organization"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+            </div>
+
+            <div>
+                <label for="workspace_name" class="mb-1 block text-sm font-medium text-slate-700">Nombre del espacio de trabajo</label>
+                <input type="text" name="workspace_name" id="workspace_name" placeholder="Ej: Taller Norte"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+            </div>
+
+            <div>
+                <label for="{{ form.password1.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Contraseña</label>
+                <input type="password" name="password1" id="{{ form.password1.id_for_label }}" required
+                       autocomplete="new-password"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                {% if form.password1.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.password1.errors.0 }}</p>{% endif %}
+            </div>
+
+            <div>
+                <label for="{{ form.password2.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Repite la contraseña</label>
+                <input type="password" name="password2" id="{{ form.password2.id_for_label }}" required
+                       autocomplete="new-password"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                {% if form.password2.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.password2.errors.0 }}</p>{% endif %}
+            </div>
+
+            <button type="submit"
+                    class="w-full rounded-lg bg-brand-600 px-4 py-3 text-sm font-semibold text-white hover:bg-brand-700">
+                Crear cuenta
+            </button>
+        </form>
+
+        <p class="mt-6 text-center text-sm text-slate-500">
+            ¿Ya tienes cuenta?
+            <a href="{% url 'accounts:login' %}" class="font-semibold text-brand-600 hover:text-brand-800">Ingresar</a>
+        </p>
+    </div>
+</main>
+{% endblock %}

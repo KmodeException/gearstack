@@ -1,6 +1,7 @@
 """Registration, login and logout views."""
 
 from django.contrib.auth import login
+from django.contrib.auth.decorators import login_not_required
 from django.contrib.auth.views import LoginView, LogoutView
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
@@ -28,6 +29,7 @@ class GearStackLogoutView(LogoutView):
     next_page = reverse_lazy("landing")
 
 
+@login_not_required
 def signup(request):
     """Create a user plus their personal workspace in one step."""
     if request.user.is_authenticated:

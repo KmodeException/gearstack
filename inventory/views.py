@@ -17,6 +17,14 @@ def _workspace(request):
     return request.user.get_active_workspace()
 
 
+def _add_form_errors(request, form):
+    """Surface validation errors to the user instead of dropping them."""
+    for field, errors in form.errors.items():
+        label = "Formulario" if field == "__all__" else field
+        for error in errors:
+            messages.error(request, f"{label}: {error}")
+
+
 def _filtered_items(request, workspace):
     """Apply search + filters from the request query params."""
     items = Item.objects.filter(workspace=workspace).select_related("category")
@@ -52,9 +60,8 @@ def _list_context(request, workspace):
     }
 
 
-def dashboard(request):
-    """Main inventory dashboard."""
-    workspace = _workspace(request)
+def _dashboard_context(request, workspace):
+    """Full context needed by dashboard.html."""
     context = _list_context(request, workspace)
     context.update(
         {
@@ -65,7 +72,13 @@ def dashboard(request):
             "limit_reached": workspace.limit_reached,
         }
     )
-    return render(request, "inventory/dashboard.html", context)
+    return context
+
+
+def dashboard(request):
+    """Main inventory dashboard."""
+    workspace = _workspace(request)
+    return render(request, "inventory/dashboard.html", _dashboard_context(request, workspace))
 
 
 def item_list_partial(request):
@@ -108,9 +121,8 @@ def item_create(request):
     if workspace.limit_reached:
         messages.error(
             request,
-            "Llegaste al límite de "
-            f"{workspace.item_limit} ítems del plan gratuito. "
-            "Actualiza a Pro para agregar más.",
+            f"Llegaste al limite de {workspace.item_limit} items del plan gratuito. "
+            "Actualiza a Pro para agregar mas.",
         )
         if request.headers.get("HX-Request"):
             response = HttpResponse(status=204)
@@ -129,7 +141,7 @@ def item_create(request):
             new_qty=item.quantity,
             user=request.user,
         )
-        messages.success(request, f"'{item.name}' se agregó al inventario.")
+        messages.success(request, f"'{item.name}' se agrego al inventario.")
         if request.headers.get("HX-Request"):
             return render(
                 request,
@@ -149,12 +161,8 @@ def item_create(request):
             },
             status=400,
         )
-    return render(
-        request,
-        "inventory/dashboard.html",
-        {"form": form, "items": Item.objects.filter(workspace=workspace)},
-        status=400,
-    )
+    _add_form_errors(request, form)
+    return redirect("inventory:dashboard")
 
 
 @require_POST
@@ -163,10 +171,14 @@ def item_update(request, pk):
     workspace = _workspace(request)
     item = get_object_or_404(Item, pk=pk, workspace=workspace)
 
+    # Read the current values BEFORE validating: ModelForm.is_valid() writes
+    # the cleaned data onto the instance, so the previous state would
+    # otherwise be lost and the movement log would never register a change.
+    previous_qty = item.quantity
+    previous_status = item.status
+
     form = ItemForm(request.POST, instance=item, workspace=workspace)
     if form.is_valid():
-        previous_qty = item.quantity
-        previous_status = item.status
         item = form.save(commit=False)
         item.workspace = workspace
         item.save()
@@ -199,7 +211,7 @@ def item_update(request, pk):
                 user=request.user,
             )
 
-        messages.success(request, f"'{item.name}' se actualizó.")
+        messages.success(request, f"'{item.name}' se actualizo.")
         if request.headers.get("HX-Request"):
             return render(
                 request,
@@ -219,6 +231,7 @@ def item_update(request, pk):
             },
             status=400,
         )
+    _add_form_errors(request, form)
     return redirect("inventory:dashboard")
 
 
@@ -230,7 +243,7 @@ def item_delete(request, pk):
     name = item.name
     item.delete()
 
-    messages.success(request, f"'{name}' se eliminó del inventario.")
+    messages.success(request, f"'{name}' se elimino del inventario.")
     if request.headers.get("HX-Request"):
         return render(
             request,
@@ -261,10 +274,9 @@ def category_create(request):
         category = form.save(commit=False)
         category.workspace = workspace
         category.save()
-        messages.success(request, f"Categoría '{category.name}' creada.")
+        messages.success(request, f"Categoria '{category.name}' creada.")
     else:
-        for error in form.errors.get("name", []):
-            messages.error(request, error)
+        _add_form_errors(request, form)
     return redirect("inventory:dashboard")
 
 
@@ -280,7 +292,7 @@ def export_csv(request):
     writer.writerow(
         [
             "Nombre",
-            "Categoría",
+            "Categoria",
             "SKU / Nº serie",
             "Cantidad",
             "Estado",

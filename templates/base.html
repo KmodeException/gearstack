@@ -1,0 +1,90 @@
+{% load static %}<!DOCTYPE html>
+<html lang="es" class="h-full">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}GearStack{% endblock %}</title>
+    <meta name="description" content="GearStack - inventario y equipos para negocios que hoy usan planillas.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        brand: {
+                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
+                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
+                            800: '#3730a3', 900: '#312e81', 950: '#1e1b4b',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    {% block head_extra %}{% endblock %}
+</head>
+<body class="h-full bg-slate-50 text-slate-900 antialiased">
+    {% block nav %}
+    <nav class="border-b border-slate-200 bg-white">
+        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+            <a href="{% url 'landing' %}" class="flex items-center gap-2 text-lg font-bold tracking-tight">
+                <span class="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">G</span>
+                GearStack
+            </a>
+            <div class="flex items-center gap-3 text-sm">
+                {% if user.is_authenticated %}
+                    {% if current_workspace %}
+                        <span class="hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-600 sm:inline-flex">
+                            {{ current_workspace.name }}
+                            {% if current_workspace.is_pro %}
+                                <span class="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">Pro</span>
+                            {% endif %}
+                        </span>
+                    {% endif %}
+                    <a href="{% url 'inventory:dashboard' %}" class="font-medium text-slate-600 hover:text-slate-900">Inventario</a>
+                    {% if not current_workspace.is_pro %}
+                        <a href="{% url 'billing:upgrade' %}" class="rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white hover:bg-brand-700">Upgrade</a>
+                    {% endif %}
+                    <form method="post" action="{% url 'accounts:logout' %}">
+                        {% csrf_token %}
+                        <button type="submit" class="font-medium text-slate-500 hover:text-slate-900">Salir</button>
+                    </form>
+                {% else %}
+                    <a href="{% url 'accounts:login' %}" class="font-medium text-slate-600 hover:text-slate-900">Ingresar</a>
+                    <a href="{% url 'accounts:signup' %}" class="rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white hover:bg-brand-700">Crear cuenta</a>
+                {% endif %}
+            </div>
+        </div>
+    </nav>
+    {% endblock %}
+
+    {% if messages %}
+        <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+            {% for message in messages %}
+                <div class="mb-2 rounded-lg border px-4 py-3 text-sm font-medium {% if message.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% else %}border-rose-200 bg-rose-50 text-rose-800{% endif %}">
+                    {{ message }}
+                </div>
+            {% endfor %}
+        </div>
+    {% endif %}
+
+    {% block content %}{% endblock %}
+
+    {% block footer %}
+    <footer class="mt-16 border-t border-slate-200 bg-white">
+        <div class="mx-auto max-w-7xl px-4 py-8 text-sm text-slate-500 sm:px-6 lg:px-8">
+            <p>GearStack - inventario simple para equipos que trabajan en terreno.</p>
+        </div>
+    </footer>
+    {% endblock %}
+
+    <script>
+        // Ensure every HTMX request carries the CSRF token.
+        document.body.addEventListener('htmx:configRequest', function (event) {
+            event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
+        });
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

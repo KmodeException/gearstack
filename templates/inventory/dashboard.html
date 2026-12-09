@@ -1,0 +1,113 @@
+{% extends "base.html" %}
+
+{% block title %}Inventario - GearStack{% endblock %}
+
+{% block content %}
+<main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 lg:px-8">
+    <div class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+            <h1 class="text-2xl font-bold tracking-tight text-slate-900">Inventario</h1>
+            <p class="mt-1 text-sm text-slate-500">
+                {% if item_limit %}
+                    {{ item_count }} de {{ item_limit }} ítems usados en el plan gratuito.
+                {% else %}
+                    {{ item_count }} ítems - plan Pro sin límites.
+                {% endif %}
+            </p>
+        </div>
+        <div class="flex flex-wrap gap-3">
+            <a href="{% url 'inventory:export_csv' %}{% if query %}?q={{ query }}{% endif %}"
+               class="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">
+                Exportar CSV
+            </a>
+            <button type="button"
+                    hx-get="{% url 'inventory:item_form_modal' %}"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                + Nuevo ítem
+            </button>
+        </div>
+    </div>
+
+    {% if limit_reached %}
+        <div class="mb-6 flex flex-col gap-3 rounded-xl border border-amber-200 bg-amber-50 p-4 sm:flex-row sm:items-center sm:justify-between">
+            <p class="text-sm font-medium text-amber-900">
+                Llegaste al límite de {{ item_limit }} ítems del plan gratuito.
+            </p>
+            <a href="{% url 'billing:upgrade' %}" class="rounded-lg bg-amber-600 px-4 py-2 text-center text-sm font-semibold text-white hover:bg-amber-700">
+                Desbloquear ítems ilimitados
+            </a>
+        </div>
+    {% endif %}
+
+    <div class="mb-6 rounded-xl border border-slate-200 bg-white p-4">
+        <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            <div class="lg:col-span-1">
+                <label for="search" class="sr-only">Buscar</label>
+                <input type="search" id="search" name="q" value="{{ query }}"
+                       placeholder="Buscar por nombre, SKU, responsable..."
+                       autocomplete="off"
+                       hx-get="{% url 'inventory:item_list_partial' %}"
+                       hx-trigger="input changed delay:300ms, search"
+                       hx-target="#item-table-body"
+                       hx-swap="innerHTML"
+                       hx-include="#category-filter, #status-filter"
+                       class="w-full rounded-lg border border-slate-300 px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+            </div>
+            <div>
+                <label for="category-filter" class="sr-only">Filtrar por categoría</label>
+                <select id="category-filter" name="category"
+                        hx-get="{% url 'inventory:item_list_partial' %}"
+                        hx-trigger="change"
+                        hx-target="#item-table-body"
+                        hx-swap="innerHTML"
+                        hx-include="#search, #status-filter"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                    <option value="">Todas las categorías</option>
+                    {% for category in categories %}
+                        <option value="{{ category.pk }}" {% if selected_category == category.pk|stringformat:'s' %}selected{% endif %}>
+                            {{ category.name }}
+                        </option>
+                    {% endfor %}
+                </select>
+            </div>
+            <div>
+                <label for="status-filter" class="sr-only">Filtrar por estado</label>
+                <select id="status-filter" name="status"
+                        hx-get="{% url 'inventory:item_list_partial' %}"
+                        hx-trigger="change"
+                        hx-target="#item-table-body"
+                        hx-swap="innerHTML"
+                        hx-include="#search, #category-filter"
+                        class="w-full rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm focus:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-200">
+                    <option value="">Todos los estados</option>
+                    {% for value, label in statuses %}
+                        <option value="{{ value }}" {% if selected_status == value %}selected{% endif %}>{{ label }}</option>
+                    {% endfor %}
+                </select>
+            </div>
+        </div>
+    </div>
+
+    <div class="overflow-hidden rounded-xl border border-slate-200 bg-white">
+        <table class="min-w-full divide-y divide-slate-200">
+            <thead class="bg-slate-50">
+                <tr>
+                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Ítem</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Categoría</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Cant.</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Estado</th>
+                    <th class="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wider text-slate-500">Asignado a</th>
+                    <th class="px-4 py-3 text-right text-xs font-semibold uppercase tracking-wider text-slate-500">Acciones</th>
+                </tr>
+            </thead>
+            <tbody id="item-table-body" class="divide-y divide-slate-100">
+                {% include "inventory/partials/item_list.html" %}
+            </tbody>
+        </table>
+    </div>
+</main>
+
+<div id="modal-container"></div>
+{% endblock %}

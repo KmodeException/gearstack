@@ -1,6 +1,7 @@
 """Upgrade / paywall views."""
 
 from django.conf import settings
+from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render
 
 from accounts.models import Workspace
@@ -26,6 +27,7 @@ def upgrade(request):
     return render(request, "billing/upgrade.html", context)
 
 
+@login_not_required
 def pricing(request):
     """Public pricing section used by the landing page."""
     return render(
