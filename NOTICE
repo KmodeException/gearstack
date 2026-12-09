@@ -6,7 +6,26 @@ LICENCIA Y MODELO COMERCIAL
 ================================================================================
 
 GearStack se distribuye bajo la GNU Affero General Public License v3.0
-(AGPL-3.0-only). El texto completo esta en el archivo LICENSE.
+(AGPL-3.0-only). El texto completo, canonico e inalterado, esta en el archivo
+LICENSE.
+
+Este es el aviso de aplicacion que la propia AGPL recomienda poner al inicio
+de cada archivo fuente o en un aviso aparte:
+
+    GearStack - inventario y equipos para pequenos negocios
+    Copyright (C) 2026 Luis Mansilla
+
+    This program is free software: you can redistribute it and/or modify
+    it under the terms of the GNU Affero General Public License as published
+    by the Free Software Foundation, version 3 of the License.
+
+    This program is distributed in the hope that it will be useful, but
+    WITHOUT ANY WARRANTY; without even the implied warranty of
+    MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero
+    General Public License for more details.
+
+    You should have received a copy of the GNU Affero General Public License
+    along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 Este documento explica, en lenguaje llano, que permite la licencia y como se
 articula con el modelo de monetizacion del proyecto.
