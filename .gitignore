@@ -144,6 +144,14 @@ ENV/
 env.bak/
 venv.bak/
 
+# GearStack
+/staticfiles/
+/media/
+*.sqlite3
+*.sqlite3-journal
+.idea/
+.vscode/
+
 # Spyder project settings
 .spyderproject
 .spyproject

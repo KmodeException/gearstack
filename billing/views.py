@@ -1,0 +1,62 @@
+"""Upgrade / paywall views."""
+
+from django.conf import settings
+from django.shortcuts import render
+
+from accounts.models import Workspace
+
+from .models import SubscriptionStatus
+
+
+def upgrade(request):
+    """Show the paywall and the Pro plan details."""
+    workspace = request.user.get_active_workspace()
+    subscription = getattr(workspace, "subscription", None)
+
+    context = {
+        "workspace": workspace,
+        "subscription": subscription,
+        "checkout_url": settings.BILLING_CHECKOUT_URL,
+        "price_label": settings.BILLING_PRO_PRICE_LABEL,
+        "item_limit": workspace.item_limit,
+        "items_remaining": workspace.items_remaining,
+        "item_count": workspace.items_count,
+        "provider": settings.BILLING_PROVIDER,
+    }
+    return render(request, "billing/upgrade.html", context)
+
+
+def pricing(request):
+    """Public pricing section used by the landing page."""
+    return render(
+        request,
+        "billing/pricing.html",
+        {
+            "price_label": settings.BILLING_PRO_PRICE_LABEL,
+            "free_plan_limit": settings.FREE_PLAN_ITEM_LIMIT,
+        },
+    )
+
+
+def activate_pro(request):
+    """Mark a workspace as Pro. Useful for local/manual activation.
+
+    In production this is handled exclusively by the billing webhook; this
+    endpoint is disabled unless ALLOW_MANUAL_PRO_ACTIVATION is enabled.
+    """
+    if not getattr(settings, "ALLOW_MANUAL_PRO_ACTIVATION", False):
+        from django.http import HttpResponseNotAllowed
+
+        return HttpResponseNotAllowed(["POST"])
+
+    workspace = request.user.get_active_workspace()
+    workspace.plan = Workspace.Plan.PRO
+    workspace.save(update_fields=["plan"])
+    SubscriptionStatus.objects.update_or_create(
+        workspace=workspace,
+        defaults={"status": SubscriptionStatus.Status.ACTIVE, "provider": "manual"},
+    )
+
+    from django.shortcuts import redirect
+
+    return redirect("inventory:dashboard")
