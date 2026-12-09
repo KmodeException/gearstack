@@ -1,0 +1,63 @@
+GearStack
+Copyright (c) 2026 Luis Mansilla (https://github.com/KmodeException)
+
+================================================================================
+LICENCIA Y MODELO COMERCIAL
+================================================================================
+
+Este proyecto se distribuye bajo la licencia MIT (ver el archivo LICENSE).
+
+--------------------------------------------------------------------------------
+1. Uso comercial permitido (MIT)
+--------------------------------------------------------------------------------
+
+La licencia MIT permite expresamente: usar, copiar, modificar, fusionar,
+publicar, distribuir, sublicenciar y VENDER copias de este software. Por lo
+tanto puedes:
+
+  * Usar GearStack para operar tu propio servicio SaaS y cobrar suscripciones.
+  * Vender una licencia de instalación self-hosted (la "Licencia Self-Hosted"
+    del plan de monetización).
+  * Modificarlo y adaptarlo a tu producto.
+  * Contribuir al proyecto.
+
+Las únicas obligaciones del MIT son conservar el aviso de copyright y el texto
+de la licencia en las copias o partes sustanciales del software.
+
+--------------------------------------------------------------------------------
+2. Licencia comercial adicional (opcional)
+--------------------------------------------------------------------------------
+
+El núcleo de GearStack permanece bajo MIT de forma permanente. Adicionalmente
+se ofrece una "Licencia Commercial" de pago único para despliegues
+self-hosted, que añade:
+
+  * Permiso de marca y de "white label" (marca propia, sin marca GearStack).
+  * Derecho a recibir el código fuente y a modificarlo sin obligación de
+    publicar tus modificaciones (esto último ya lo permite MIT, pero la
+    licencia comercial lo garantiza por contrato).
+  * Soporte prioritario y actualizaciones durante un período acordado.
+  * Precio cerrado y condiciones de reventa definidas en contrato.
+
+La licencia MIT sigue siendo válida para el resto de los clientes y no se
+retira ni se altera por la existencia de esta opción comercial. Quien tenga
+una copia bajo MIT conserva sus derechos de forma permanente.
+
+Consulta el sitio del proyecto o el correo de contacto para acquire la
+Licencia Commercial.
+
+--------------------------------------------------------------------------------
+3. Marca y nombre
+--------------------------------------------------------------------------------
+
+"GearStack" es una marca de su titular. La licencia MIT cubre el código, no
+la marca. Para commercially marcar el producto con "GearStack" o con nombres
+derivados necesitas autorización. Usa tu propia marca en productos derivados
+salvo que tengas la Licencia Commercial.
+
+--------------------------------------------------------------------------------
+4. Contributions
+--------------------------------------------------------------------------------
+
+Las contribuciones de terceros al repositorio se licencia bajo MIT en la
+misma línea que el resto del proyecto, mediante pull requests.

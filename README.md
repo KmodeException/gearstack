@@ -178,4 +178,15 @@ Las más críticas:
 
 ## Licencia
 
-MIT. Ver [LICENSE](LICENSE).
+**MIT** — ver [LICENSE](LICENSE).
+
+La licencia MIT permite expresamente el uso comercial: operar tu propio SaaS y
+cobrar suscripciones, vender licencias de instalación self-hosted, y modificar
+o distribuir el software.
+
+El núcleo permanece bajo MIT de forma permanente. Además existe una **Licencia
+Commercial** de pago único para despliegues self-hosted, que suma marca
+propia ("white label"), contrato de reventa y soporte prioritario. Quien tenga
+una copia bajo MIT conserva sus derechos; la licencia comercial no los altera.
+
+El detalle completo está en [NOTICE](NOTICE).
