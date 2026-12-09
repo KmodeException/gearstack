@@ -1,7 +1,7 @@
 [project]
 name = "gearstack"
 version = "0.1.0"
-description = "Add your description here"
+description = "Micro-SaaS multi-tenant de inventario y equipos para pequenos negocios"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
