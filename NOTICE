@@ -1,63 +1,98 @@
 GearStack
-Copyright (c) 2026 Luis Mansilla (https://github.com/KmodeException)
+Copyright (C) 2026 Luis Mansilla (https://github.com/KmodeException)
 
 ================================================================================
 LICENCIA Y MODELO COMERCIAL
 ================================================================================
 
-Este proyecto se distribuye bajo la licencia MIT (ver el archivo LICENSE).
+GearStack se distribuye bajo la GNU Affero General Public License v3.0
+(AGPL-3.0-only). El texto completo esta en el archivo LICENSE.
+
+Este documento explica, en lenguaje llano, que permite la licencia y como se
+articula con el modelo de monetizacion del proyecto.
 
 --------------------------------------------------------------------------------
-1. Uso comercial permitido (MIT)
+1. Que te da la AGPL-3.0 (resumen)
 --------------------------------------------------------------------------------
 
-La licencia MIT permite expresamente: usar, copiar, modificar, fusionar,
-publicar, distribuir, sublicenciar y VENDER copias de este software. Por lo
-tanto puedes:
+La AGPL es una licencia copyleft: te da muchos derechos, y a cambio te obliga a
+ciertas cosas.
 
-  * Usar GearStack para operar tu propio servicio SaaS y cobrar suscripciones.
-  * Vender una licencia de instalación self-hosted (la "Licencia Self-Hosted"
-    del plan de monetización).
-  * Modificarlo y adaptarlo a tu producto.
-  * Contribuir al proyecto.
+Te PERMITE:
+  * Ejecutar GearStack, incluyendo comercialmente.
+  * Usarlo para operar tu propio servicio SaaS y cobrar suscripciones.
+  * Modificarlo y distribuir las modificaciones.
+  * Instalar una copia en tu propio servidor o en el de tu empresa, gratis.
+  * Vender soporte, garantia, alojamiento gestionado y trabajo a medida.
 
-Las únicas obligaciones del MIT son conservar el aviso de copyright y el texto
-de la licencia en las copias o partes sustanciales del software.
+Te OBLIGA a:
+  * Publicar el codigo fuente de CUALQUIER version modificada que pongas a
+    disposicion de usuarios a traves de una red (seccion 13, la "network
+    clause"). Ejemplo: si cambias el codigo y lo sirves como web app, debes
+    ofrecerle a tus usuarios el codigo fuente de tu version modificada.
+  * Mantener intactos los avisos de copyright y la licencia.
+  * Licenciar el trabajo derivado bajo AGPL cuando lo distribuyas.
 
---------------------------------------------------------------------------------
-2. Licencia comercial adicional (opcional)
---------------------------------------------------------------------------------
-
-El núcleo de GearStack permanece bajo MIT de forma permanente. Adicionalmente
-se ofrece una "Licencia Commercial" de pago único para despliegues
-self-hosted, que añade:
-
-  * Permiso de marca y de "white label" (marca propia, sin marca GearStack).
-  * Derecho a recibir el código fuente y a modificarlo sin obligación de
-    publicar tus modificaciones (esto último ya lo permite MIT, pero la
-    licencia comercial lo garantiza por contrato).
-  * Soporte prioritario y actualizaciones durante un período acordado.
-  * Precio cerrado y condiciones de reventa definidas en contrato.
-
-La licencia MIT sigue siendo válida para el resto de los clientes y no se
-retira ni se altera por la existencia de esta opción comercial. Quien tenga
-una copia bajo MIT conserva sus derechos de forma permanente.
-
-Consulta el sitio del proyecto o el correo de contacto para acquire la
-Licencia Commercial.
+Que NO puede hacer un tercero:
+  * Levantar un clon modificado de tu SaaS sin publicar sus cambios. Esa es
+    justamente la garantia que ofrece la seccion 13, y es la razon principal
+    por la que se eligió AGPL para este proyecto.
 
 --------------------------------------------------------------------------------
-3. Marca y nombre
+2. Lo que NO puedes cobrar (y por que importa para tu pricing)
 --------------------------------------------------------------------------------
 
-"GearStack" es una marca de su titular. La licencia MIT cubre el código, no
-la marca. Para commercially marcar el producto con "GearStack" o con nombres
-derivados necesitas autorización. Usa tu propia marca en productos derivados
-salvo que tengas la Licencia Commercial.
+La AGPL concede a cualquiera el derecho a instalar y ejecutar el codigo sin
+modificar, sin pagar nada. Por lo tanto:
+
+  * No puedes cobrar "por el derecho a instalar GearStack en tu servidor".
+    Ese derecho ya lo tiene todo el mundo gratis.
+  * No puedes cobrar "por quitar la AGPL".
+    No existe esa posibilidad: la AGPL no se puede enmendar ni derogar de
+    forma unilateral.
+
+Esto cambia el producto "Licencia Self-Hosted de USD 39" del plan original.
+Ese producto, tal como estaba redactado, vendia algo que el comprador ya
+tiene gratis. La forma correcta de venderlo es:
+
+  Self-Hosted + Soporte + White-label (~USD 39-79, pago unico)
+    - Instalacion en tu propio servidor (gratis en terminos de licencia,
+      pero con guia de despliegue y assistance).
+    - Garantia y soporte por un periodo definido.
+    - Permiso de marca: usar tu propia marca, sin marca GearStack.
+    - Acceso a ramas/funcionalidades prioritarias, si las hay.
+    - Opcion de contrato de reventa para revendedores.
+
+Lo que se monetiza de verdad es el **servicio y la confianza**, no el permiso
+de uso. Eso ademas es coherente con el resto del negocio: tu SaaS Pro, el
+alojamiento gestionado y el soporte.
+
+--------------------------------------------------------------------------------
+3. La marca "GearStack"
+--------------------------------------------------------------------------------
+
+"GearStack" es una marca de su titular. La AGPL cubre el codigo, no la marca.
+Puedes usar el nombre para hablar del proyecto, citarlo o publicar forks, pero
+no puedes commercially marcar tu producto con "GearStack" ni con nombres
+derivados sin autorizacion. Si vendes la version white-label, esa autorizacion
+va por contrato.
 
 --------------------------------------------------------------------------------
 4. Contributions
 --------------------------------------------------------------------------------
 
-Las contribuciones de terceros al repositorio se licencia bajo MIT en la
-misma línea que el resto del proyecto, mediante pull requests.
+Las contribuciones de terceros se incorporan al proyecto bajo AGPL-3.0-only,
+mediante pull requests. Si van a ser frequentes, conviene agrega un CLA (Contributor
+License Agreement) simple para dejar claro que cada quien cede los derechos de
+su contribucion bajo la misma licencia.
+
+--------------------------------------------------------------------------------
+5. Nota historica
+--------------------------------------------------------------------------------
+
+La primera version publica de este repositorio (v0.1.0, el 2026-12-09) se
+publico bajo MIT durante aproximadamente una hora. Ese MIT sigue siendo
+valido e irrevocable para quien haya descargado esa copia: puede usarla,
+modificarla y redistribuirla bajo MIT. El proyecto mantiene esos derechos y
+publica todas las versiones nuevas bajo AGPL-3.0-only. No hubo descargas ni
+forks registrados de esa version.

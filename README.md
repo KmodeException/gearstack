@@ -178,15 +178,26 @@ Las más críticas:
 
 ## Licencia
 
-**MIT** — ver [LICENSE](LICENSE).
+**AGPL-3.0-only** — ver [LICENSE](LICENSE) y [NOTICE](NOTICE).
 
-La licencia MIT permite expresamente el uso comercial: operar tu propio SaaS y
-cobrar suscripciones, vender licencias de instalación self-hosted, y modificar
-o distribuir el software.
+Qué te permite:
 
-El núcleo permanece bajo MIT de forma permanente. Además existe una **Licencia
-Commercial** de pago único para despliegues self-hosted, que suma marca
-propia ("white label"), contrato de reventa y soporte prioritario. Quien tenga
-una copia bajo MIT conserva sus derechos; la licencia comercial no los altera.
+- Usar GearStack comercialmente, incluido operar tu propio SaaS cobrando
+  suscripciones.
+- Instalar una copia en tu servidor, modificarla y distribuir los cambios.
+- Vender soporte, garantía, alojamiento gestionado y trabajo a medida.
 
-El detalle completo está en [NOTICE](NOTICE).
+Qué exige:
+
+- Si modificas el código y lo sirves por red, debes ofrecer a tus usuarios el
+  código fuente de tu versión modificada (sección 13). **Esto es lo que
+  impide que alguien levante un clon modificado de tu SaaS en silencio.**
+
+Por qué AGPL y no MIT: con MIT cualquiera podía redistribuir el código y
+vender un servicio competidor sin publicar sus cambios. Con AGPL esa vía se
+cierra, sin coste para la adopción — el repo sigue público y legible.
+
+> [!NOTE]
+> Bajo AGPL el derecho a instalar y ejecutar el software ya es gratuito para
+> todos. Lo que se vende es el servicio: soporte, garantía, marca propia
+> ("white label") y reventa. Detalle en [NOTICE](NOTICE).

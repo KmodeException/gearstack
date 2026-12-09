@@ -156,6 +156,13 @@ BILLING_PRO_PRICE_LABEL = os.environ.get(
     "BILLING_PRO_PRICE_LABEL", "$9.990 CLP/mes"
 )
 
+# Enlace al codigo fuente. La AGPL (seccion 13) pide que quien use la
+# aplicacion via red pueda obtener el codigo fuente; como el repo es publico
+# y esta enlazado desde el pie, se cumple de forma visible.
+SOURCE_URL = os.environ.get(
+    "SOURCE_URL", "https://github.com/KmodeException/gearstack"
+)
+
 # --------------------------------------------------------------------------
 # Email
 # --------------------------------------------------------------------------

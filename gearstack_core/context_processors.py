@@ -16,4 +16,5 @@ def workspace(request):
     return {
         "current_workspace": SimpleLazyObject(lambda: _resolve_workspace(request)),
         "free_plan_limit": settings.FREE_PLAN_ITEM_LIMIT,
+        "SOURCE_URL": settings.SOURCE_URL,
     }
