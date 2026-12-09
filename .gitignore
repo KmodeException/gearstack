@@ -152,6 +152,16 @@ venv.bak/
 .idea/
 .vscode/
 
+# Secretos de produccion (NUNCA commitear)
+.env.production
+.env.production.*
+deploy/certs/
+*.pem
+*.key
+
+# Binarios de herramientas descargados localmente
+.tools/
+
 # Spyder project settings
 .spyderproject
 .spyproject

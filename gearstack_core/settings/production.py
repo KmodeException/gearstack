@@ -17,6 +17,12 @@ DEBUG = False
 if not os.environ.get("DATABASE_URL"):
     raise ImproperlyConfigured("DATABASE_URL must be set in production.")
 
+# Un ALLOWED_HOSTS ausente hace que Django responda 400 a TODO, con un
+# error que aparece en el log del contenedor y no en la consola de despliegue.
+# Mejor fallar al arrancar, con un mensaje claro.
+if not os.environ.get("ALLOWED_HOSTS"):
+    raise ImproperlyConfigured("ALLOWED_HOSTS must be set in production.")
+
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=60)
 DATABASES["default"]["CONN_HEALTH_CHECKS"] = True

@@ -20,10 +20,14 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-# libpq5 es necesario para psycopg (PostgreSQL) en tiempo de ejecucion.
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends build-essential libpq-dev \
-    && rm -rf /var/lib/apt/lists/*
+# Sin build-essential ni libpq-dev: psycopg-binary trae wheels precompiladas
+# con su propio libpq. El builder no necesita apt: build mas rapido en la
+# VPS y menos superficie de ataque en la imagen.
+#
+# Todo se instala en un venv que luego se copia tal cual al runtime: asi las
+# dependencias se descargan UNA sola vez.
+RUN python -m venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
 COPY requirements.txt ./
 RUN pip install --no-cache-dir -r requirements.txt
@@ -51,12 +55,11 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 WORKDIR /app
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends libpq5 curl \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt ./
-RUN pip install --no-cache-dir -r requirements.txt
+# Sin apt en runtime: psycopg-binary ya incluye libpq y el healthcheck usa
+# el propio Python en vez de curl (esta imagen no trae curl).
+# El venv del builder se copia entero: no se reinstala nada.
+COPY --from=builder /opt/venv /opt/venv
+ENV PATH="/opt/venv/bin:$PATH"
 
 COPY --from=builder /app /app
 
@@ -68,7 +71,7 @@ USER appuser
 EXPOSE 8000
 
 HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
-    CMD curl -fsS http://127.0.0.1:8000/health/ || exit 1
+    CMD python -c "import os,sys,urllib.request; h=(os.environ.get('ALLOWED_HOSTS') or 'localhost').split(',')[0].strip(); r=urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/health/',headers={'Host':h}),timeout=4); sys.exit(0 if r.status==200 else 1)"
 
 ENTRYPOINT ["/app/docker/entrypoint.sh"]
 CMD ["gunicorn", "gearstack_core.wsgi:application", "--config", "gunicorn.conf.py"]

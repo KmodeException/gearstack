@@ -1,0 +1,29 @@
+# Override: agrega un nginx DENTRO del contenedor, con TLS propio.
+#
+#   docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+#
+# En una VPS con VARIAS apps NO uses este override: los puertos 80/443 del
+# host solo puede publicarlos una app a la vez. Para multi-app deja que el
+# nginx del HOST enrute por dominio hacia 127.0.0.1:$APP_PORT.
+#
+# Requisitos:
+#   - ./deploy/certs/fullchain.pem y ./deploy/certs/privkey.pem (certbot).
+#   - deploy/nginx.conf con el server_name real.
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    restart: unless-stopped
+    depends_on:
+      app:
+        condition: service_healthy
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./deploy/certs:/etc/nginx/certs:ro
+      - certbot_webroot:/var/www/certbot
+
+volumes:
+  certbot_webroot:

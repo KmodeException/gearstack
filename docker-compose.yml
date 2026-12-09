@@ -6,13 +6,22 @@
 #   4. docker compose up -d
 #   5. docker compose exec app python manage.py seed_data   # opcional
 #
-# TLS: el contenedor de nginx usa los certificados de ./deploy/certs.
-# Coloca fullchain.pem y privkey.pem ahi antes de exposing el puerto 443.
+# Topologia para VPS con VARIAS apps (recomendado):
+#   - Cada app es un proyecto compose propio (COMPOSE_PROJECT_NAME distinto),
+#     con su red y su volumen: no se pisan entre si.
+#   - La app solo publica en loopback (127.0.0.1:APP_PORT), nunca en 80/443.
+#     El nginx del HOST enruta por dominio hacia ese puerto.
+#   - TLS y certificados los maneja el nginx del host, no el contenedor.
+#
+# Si la VPS es de una sola app y prefieres el nginx dentro del contenedor,
+# usa el override:  docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
+#
+# Variables de infraestructura (.env, leido por compose):
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, APP_PORT, COMPOSE_PROJECT_NAME
 
 services:
   db:
     image: postgres:16-alpine
-    container_name: gearstack-db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-gearstack}
@@ -34,41 +43,35 @@ services:
     build:
       context: .
       dockerfile: Dockerfile
-    container_name: gearstack-app
     restart: unless-stopped
     env_file:
       - .env.production
     environment:
       DJANGO_SETTINGS_MODULE: gearstack_core.settings.production
       DATABASE_URL: postgres://${POSTGRES_USER:-gearstack}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-gearstack}
-      ALLOWED_HOSTS: ${ALLOWED_HOSTS:-localhost}
+      # ALLOWED_HOSTS NO se sobrescribe aqui a proposito: el valor valido es
+      # el de .env.production (el dominio real). Si se definiera aqui, el
+      # compose pisaria el del .env y la app responderia DisallowedHost (400)
+      # a cada request.
+      # Dentro del contenedor gunicorn debe escuchar en todas las interfaces.
+      # Con 127.0.0.1 el proxy no alcanza la app y todo responde 502.
+      GUNICORN_BIND: 0.0.0.0:8000
     depends_on:
       db:
         condition: service_healthy
-    expose:
-      - "8000"
+    # Solo loopback: el reverse proxy del HOST enruta por dominio hacia aqui.
+    # Asi varias apps conviven en la misma VPS sin pelear por 80/443.
+    ports:
+      - "127.0.0.1:${APP_PORT:-8000}:8000"
     healthcheck:
-      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8000/health/"]
+      # python en vez de curl: la imagen de runtime no incluye curl.
+      # El Host se toma del propio ALLOWED_HOSTS de la app: si no, Django
+      # responde DisallowedHost (400) y el contenedor nunca queda healthy.
+      test: ["CMD", "python", "-c", "import os,sys,urllib.request; h=(os.environ.get('ALLOWED_HOSTS') or 'localhost').split(',')[0].strip(); r=urllib.request.urlopen(urllib.request.Request('http://127.0.0.1:8000/health/',headers={'Host':h}),timeout=4); sys.exit(0 if r.status==200 else 1)"]
       interval: 30s
       timeout: 5s
       retries: 3
       start_period: 20s
 
-  nginx:
-    image: nginx:1.27-alpine
-    container_name: gearstack-nginx
-    restart: unless-stopped
-    depends_on:
-      app:
-        condition: service_healthy
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./deploy/nginx.conf:/etc/nginx/conf.d/default.conf:ro
-      - ./deploy/certs:/etc/nginx/certs:ro
-      - certbot_webroot:/var/www/certbot
-
 volumes:
   pgdata:
-  certbot_webroot:
