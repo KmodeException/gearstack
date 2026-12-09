@@ -142,12 +142,24 @@ STORAGES = {
 # Maximum number of items allowed on the free plan (paywall limit).
 FREE_PLAN_ITEM_LIMIT = env.int("FREE_PLAN_ITEM_LIMIT", default=30)
 
-# Billing provider: "lemonsqueezy" (default) or "stripe".
-BILLING_PROVIDER = env("BILLING_PROVIDER", default="lemonsqueezy")
+# Billing provider: "mercadopago", "flow", "stripe" or "lemonsqueezy".
+# Lemon Squeezy closed new sign-ups on 2026-11-16 and stops processing
+# payments on 2027-03-31, so it is only kept for merchants that already had a
+# store. Stripe and Stripe Managed Payments are not available to businesses
+# registered in Chile.
+BILLING_PROVIDER = env("BILLING_PROVIDER", default="mercadopago")
 # Shared secret used to sign/verify webhook payloads.
 BILLING_WEBHOOK_SECRET = env("BILLING_WEBHOOK_SECRET", default="")
 # Where the user is sent to pay. Replace with the real checkout URL.
-BILLING_CHECKOUT_URL = env("BILLING_CHECKOUT_URL", default="/billing/upgrade/")
+BILLING_CHECKOUT_URL = env("BILLING_CHECKOUT_URL", default="")
+# Credentials per provider.
+BILLING_MP_ACCESS_TOKEN = env("BILLING_MP_ACCESS_TOKEN", default="")
+BILLING_FLOW_API_KEY = env("BILLING_FLOW_API_KEY", default="")
+BILLING_FLOW_SECRET_KEY = env("BILLING_FLOW_SECRET_KEY", default="")
+BILLING_FLOW_API_URL = env("BILLING_FLOW_API_URL", default="https://api.flow.cl/api")
+# Development escape hatch to flip a workspace to Pro without a real payment.
+# Always False in production.
+ALLOW_MANUAL_PRO_ACTIVATION = env.bool("ALLOW_MANUAL_PRO_ACTIVATION", default=False)
 # NOTE: read with os.environ on purpose. django-environ treats a leading "$"
 # as a variable-proxy prefix, so a price like "$9.990 CLP/mes" makes it
 # recurse infinitely. Env.read_env() already populates os.environ, so this

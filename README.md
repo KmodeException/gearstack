@@ -116,10 +116,18 @@ El plan vive en `Workspace.plan`. El webhook en
 
 La firma se valida contra `BILLING_WEBHOOK_SECRET`:
 
-- **Lemon Squeezy**: header `X-Signature` = HMAC-SHA256 hex del body crudo.
+- **Mercado Pago**: header `x-signature` = `ts=<ts>,v1=<hmac>` sobre el
+  manifiesto `id:<data.id>;request-id:<x-request-id>;ts:<ts>;`.
+- **Flow**: Flow **no firma** el webhook; llega un `token` y el servidor
+  consulta el estado real en la API de Flow.
 - **Stripe**: header `Stripe-Signature` = `t=<ts>,v1=<hmac>`.
+- **Lemon Squeezy**: header `X-Signature` = HMAC-SHA256 hex del body crudo
+  (la plataforma cerró los registros el 2026-11-16; solo para tiendas ya
+  abiertas).
 
 Si `BILLING_WEBHOOK_SECRET` está vacío, el webhook **rechaza** la petición.
+Un webhook firmado correctamente pero sin credenciales del proveedor devuelve
+**503**, para que el proveedor reintente en vez de darla por rechazada.
 
 ---
 
@@ -138,6 +146,10 @@ límite del plan gratuito, exportación CSV y webhooks de facturación.
 
 El bundle completo está en **[`docs/DEPLOY.md`](docs/DEPLOY.md)** y en
 **[`deploy/VPS-NO-DOCKER.md`](deploy/VPS-NO-DOCKER.md)**.
+
+Para la estrategia comercial (qué se puede cobrar bajo AGPL, qué pasarelas de
+pago funcionan desde Chile y el orden de puesta en marcha) ver
+**[`docs/MONETIZACION.md`](docs/MONETIZACION.md)**.
 
 Resumen con Docker:
 

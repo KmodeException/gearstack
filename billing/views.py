@@ -14,10 +14,12 @@ def upgrade(request):
     workspace = request.user.get_active_workspace()
     subscription = getattr(workspace, "subscription", None)
 
+    checkout_url = settings.BILLING_CHECKOUT_URL
     context = {
         "workspace": workspace,
         "subscription": subscription,
-        "checkout_url": settings.BILLING_CHECKOUT_URL,
+        "checkout_url": checkout_url,
+        "checkout_configured": bool(checkout_url),
         "price_label": settings.BILLING_PRO_PRICE_LABEL,
         "item_limit": workspace.item_limit,
         "items_remaining": workspace.items_remaining,
@@ -46,7 +48,7 @@ def activate_pro(request):
     In production this is handled exclusively by the billing webhook; this
     endpoint is disabled unless ALLOW_MANUAL_PRO_ACTIVATION is enabled.
     """
-    if not getattr(settings, "ALLOW_MANUAL_PRO_ACTIVATION", False):
+    if not settings.ALLOW_MANUAL_PRO_ACTIVATION:
         from django.http import HttpResponseNotAllowed
 
         return HttpResponseNotAllowed(["POST"])

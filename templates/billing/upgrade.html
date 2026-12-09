@@ -24,10 +24,21 @@
                 <li>✓ Historial completo de movimientos</li>
                 <li>✓ Soporte prioritario</li>
             </ul>
-            <a href="{{ checkout_url }}"
-               class="mt-8 inline-block w-full rounded-xl bg-brand-600 px-6 py-3 text-center text-sm font-semibold text-white hover:bg-brand-700 sm:w-auto">
-                Activar plan Pro
-            </a>
+            {% if checkout_configured %}
+                <a href="{{ checkout_url }}"
+                   class="mt-8 inline-block w-full rounded-xl bg-brand-600 px-6 py-3 text-center text-sm font-semibold text-white hover:bg-brand-700 sm:w-auto">
+                    Activar plan Pro
+                </a>
+            {% else %}
+                <button type="button" disabled
+                        class="mt-8 inline-block w-full cursor-not-allowed rounded-xl bg-slate-300 px-6 py-3 text-center text-sm font-semibold text-slate-500 sm:w-auto">
+                    Activar plan Pro
+                </button>
+                <p class="mt-3 text-xs text-amber-700">
+                    Checkout no configurado. Define <code>BILLING_CHECKOUT_URL</code>
+                    para habilitar el pago.
+                </p>
+            {% endif %}
             <p class="mt-4 text-xs text-slate-500">
                 El plan se activa automáticamente al confirmarse el pago.
                 Procesamos pagos con {{ provider }}.
