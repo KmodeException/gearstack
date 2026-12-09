@@ -1,0 +1,33 @@
+# Version control
+.git
+.gitignore
+.github
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+.pytest_cache/
+.ruff_cache/
+
+# Local data
+db.sqlite3
+db.sqlite3-journal
+*.sqlite3
+.env
+.env.*
+!.env.example
+media/
+staticfiles/
+
+# Deploy artifacts kept outside the image
+deploy/
+scripts/
+docs/
+
+# Docs / tooling
+*.md
+!README.md
+.obsidian/

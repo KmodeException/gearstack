@@ -1,24 +1,181 @@
-# ⚙️ GearStack - Inventory Management System
+# GearStack
 
-GearStack es una aplicación web robusta construida con **Django** para la gestión y control de inventario de herramientas y equipos. Este proyecto sirve como un MVP funcional que demuestra el flujo completo de datos (MVT), manejo de entornos virtuales modernos y diseño de interfaz de usuario.
+**Inventario y equipos para negocios que hoy usan planillas de Excel.**
 
-## 🚀 Características actuales
-- **Gestión de Inventario:** Visualización completa de ítems con categorización.
-- **Navegación Dinámica:** Vistas de detalle individuales para cada herramienta mediante parámetros de URL.
-- **Base de Datos Relacional:** Uso de modelos vinculados (Items <-> Categories).
-- **Datos Sintéticos:** Script de "seeding" integrado para pruebas masivas con datos realistas.
-- **Interfaz Profesional:** Diseño responsivo en Dark Mode utilizando Bootstrap 5.
+GearStack es un micro-SaaS multi-tenant para gestionar herramientas, equipos o
+stock: búsqueda instantánea, estados de uso, historial de movimientos y
+exportación a CSV. Construido con Django + HTMX + Tailwind, en español.
 
-## 🛠️ Stack Tecnológico
-- **Backend:** Python 3.12 + Django 5.x
-- **Gestión de Paquetes:** [uv](https://github.com/astral-sh/uv) (Extremadamente rápido)
-- **Base de Datos:** SQLite (Desarrollo)
-- **Frontend:** HTML5, CSS3, Bootstrap 5
-- **Entorno:** WSL2 (Ubuntu)
+---
 
-## 📦 Instalación y Configuración
+## Stack
 
-1. **Clonar el repositorio:**
-   ```bash
-   git clone [https://github.com/tu-usuario/gearstack.git](https://github.com/tu-usuario/gearstack.git)
-   cd gearstack
+| Capa | Tecnología |
+|---|---|
+| Backend | Python 3.12 · Django 6.0 |
+| Gestor de paquetes | [uv](https://github.com/astral-sh/uv) |
+| Base de datos | SQLite (desarrollo) · PostgreSQL 16 (producción) |
+| Frontend | Django Templates · HTMX 1.9 · Tailwind CSS 3 |
+| Estáticos | WhiteNoise (con manifiesto y gzip) |
+| Servidor | Gunicorn (gthread) detrás de nginx |
+| Despliegue | Docker Compose (VPS) o systemd nativo |
+
+---
+
+## Puesta en marcha (desarrollo)
+
+```bash
+git clone git@github.com:KmodeException/gearstack.git
+cd gearstack
+
+uv sync                       # crea .venv e instala dependencias
+cp .env.example .env          # opcional: ajustes locales
+
+uv run python manage.py migrate
+uv run python manage.py seed_data --items 50 --users 3
+uv run python manage.py runserver
+```
+
+La app queda en <http://127.0.0.1:8000/>.
+
+### Datos de prueba
+
+El comando `seed_data` crea usuarios demo:
+
+| Email | Contraseña |
+|---|---|
+| `demo1@example.com` | `demo12345` |
+| `demo2@example.com` | `demo12345` |
+| `demo3@example.com` | `demo12345` |
+
+> Cambia estas credenciales o bórralas antes de exponer la app.
+
+---
+
+## Estructura del proyecto
+
+```text
+gearstack/
+├── gearstack_core/         # settings (base/development/production), urls, wsgi
+├── accounts/               # User (por email) + Workspace multi-tenant
+├── inventory/              # Category, Item, MovementLog + comandos seed_data
+├── billing/                # SubscriptionStatus + webhooks de activación Pro
+├── templates/              # base, landing, dashboard, modales, upgrade
+├── static/                 # css/js locales
+├── deploy/                 # nginx, systemd y guia VPS sin Docker
+├── scripts/verify_deploy.sh
+├── Dockerfile
+├── docker-compose.yml
+└── requirements.txt
+```
+
+---
+
+## Modelo de datos
+
+| Modelo | App | Campos clave |
+|---|---|---|
+| `User` | accounts | email (login), full_name |
+| `Workspace` | accounts | name, owner, plan (free/pro) |
+| `Category` | inventory | workspace, name, color_hex |
+| `Item` | inventory | workspace, category, name, sku_or_serial, quantity, status, assigned_to, notes |
+| `MovementLog` | inventory | item, action, previous_qty, new_qty, user, timestamp |
+| `SubscriptionStatus` | billing | workspace, status, provider, current_period_end |
+
+Cada `Item` y `Category` pertenece a un `Workspace`. Todas las vistas
+filtran por el espacio de trabajo del usuario: un usuario **nunca** puede leer
+ni modificar datos de otro tenant (cubierto por tests).
+
+---
+
+## Funcionalidades
+
+- **Registro y login** por email; el `Workspace` personal se crea solo.
+- **Dashboard** con búsqueda en vivo (HTMX, `delay:300ms`), filtros por
+  categoría y estado, sin recargar la página.
+- **CRUD completo** desde modales rápidos (crear, editar, eliminar).
+- **Historial de movimientos** por ítem: creación, cambios de cantidad y de
+  estado quedan registrados con usuario y fecha.
+- **Exportación a CSV** respetando los filtros activos.
+- **Plan gratuito limitado a 30 ítems**, con muro de pago y redirección a la
+  pantalla de upgrade.
+- **Activación Pro por webhook** con verificación de firma HMAC
+  (Lemon Squeezy y Stripe soportados).
+
+---
+
+## Facturación
+
+El plan vive en `Workspace.plan`. El webhook en
+`/billing/webhook/` (POST, sin CSRF, con firma verificada) alterna el plan:
+
+| Evento | Efecto |
+|---|---|
+| `order_created`, `subscription_created`, `checkout.session.completed`, `invoice.paid` | `plan = pro` |
+| `subscription_cancelled`, `subscription_expired`, `invoice.payment_failed` | `plan = free` |
+
+La firma se valida contra `BILLING_WEBHOOK_SECRET`:
+
+- **Lemon Squeezy**: header `X-Signature` = HMAC-SHA256 hex del body crudo.
+- **Stripe**: header `Stripe-Signature` = `t=<ts>,v1=<hmac>`.
+
+Si `BILLING_WEBHOOK_SECRET` está vacío, el webhook **rechaza** la petición.
+
+---
+
+## Tests
+
+```bash
+uv run python manage.py test
+```
+
+43 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
+límite del plan gratuito, exportación CSV y webhooks de facturación.
+
+---
+
+## Despliegue
+
+El bundle completo está en **[`docs/DEPLOY.md`](docs/DEPLOY.md)** y en
+**[`deploy/VPS-NO-DOCKER.md`](deploy/VPS-NO-DOCKER.md)**.
+
+Resumen con Docker:
+
+```bash
+cp .env.production.example .env.production   # y completa los valores
+docker compose build
+docker compose run --rm app python manage.py createsuperuser
+docker compose up -d
+```
+
+Verificación previa o posterior al despliegue:
+
+```bash
+./scripts/verify_deploy.sh
+```
+
+---
+
+## Variables de entorno
+
+Todas se describen en **`.env.example`** (desarrollo) y
+**`.env.production.example`** (producción). Los archivos `.env*` reales
+están en `.gitignore` y **nunca** se suben al repositorio.
+
+Las más críticas:
+
+| Variable | Para qué sirve |
+|---|---|
+| `DJANGO_SECRET_KEY` | Firma de cookies y tokens CSRF. |
+| `DJANGO_DEBUG` | `False` en producción. |
+| `ALLOWED_HOSTS` | Dominios aceptados (protección contra Host header attacks). |
+| `CSRF_TRUSTED_ORIGINS` | Orígenes https permitidos para POST. |
+| `DATABASE_URL` | `postgres://...` en producción. |
+| `BILLING_WEBHOOK_SECRET` | Verifica la firma de los webhooks de pago. |
+| `FREE_PLAN_ITEM_LIMIT` | Límite de ítems del plan gratuito (30). |
+
+---
+
+## Licencia
+
+MIT. Ver [LICENSE](LICENSE).

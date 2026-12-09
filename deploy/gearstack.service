@@ -1,0 +1,32 @@
+# Unidad systemd para GearStack (gunicorn + Django en el VPS).
+#
+#   sudo cp deploy/gearstack.service /etc/systemd/system/
+#   sudo systemctl daemon-reload
+#   sudo systemctl enable --now gearstack
+#   sudo systemctl status gearstack
+
+[Unit]
+Description=GearStack (Django + gunicorn)
+After=network.target postgresql.service
+Wants=postgresql.service
+
+[Service]
+Type=notify
+User=gearstack
+Group=gearstack
+WorkingDirectory=/opt/gearstack
+EnvironmentFile=/opt/gearstack/.env.production
+Environment=DJANGO_SETTINGS_MODULE=gearstack_core.settings.production
+ExecStart=/opt/gearstack/.venv/bin/gunicorn gearstack_core.wsgi:application --config /opt/gearstack/gunicorn.conf.py
+ExecReload=/bin/kill -s HUP $MAINPID
+KillSignal=SIGQUIT
+Restart=always
+RestartSec=5
+TimeoutStopSec=30
+PrivateTmp=true
+ProtectSystem=full
+ProtectHome=true
+NoNewPrivileges=true
+
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,59 @@
+/* GearStack - estilos locales complementarios a Tailwind. */
+
+:root {
+    --gs-brand: #4f46e5;
+}
+
+/* Scrollbar discreto para las tablas largas del inventario. */
+.gs-scroll {
+    scrollbar-width: thin;
+    scrollbar-color: #cbd5e1 transparent;
+}
+
+.gs-scroll::-webkit-scrollbar {
+    height: 8px;
+    width: 8px;
+}
+
+.gs-scroll::-webkit-scrollbar-thumb {
+    background-color: #cbd5e1;
+    border-radius: 9999px;
+}
+
+.gs-scroll::-webkit-scrollbar-track {
+    background-color: transparent;
+}
+
+/* Foco visible solo por teclado (accesibilidad). */
+:focus-visible {
+    outline: 2px solid var(--gs-brand);
+    outline-offset: 2px;
+}
+
+/* Resalta la fila bajo el cursor en tablas interactivas. */
+.gs-row-hover {
+    transition: background-color 120ms ease-in-out;
+}
+
+.gs-row-hover:hover {
+    background-color: #f8fafc;
+}
+
+/* Impresion: solo el contenido util. */
+@media print {
+    nav,
+    footer,
+    #modal-container,
+    .no-print {
+        display: none !important;
+    }
+
+    body {
+        background: #ffffff;
+    }
+
+    .gs-print-full {
+        width: 100% !important;
+        max-width: none !important;
+    }
+}
