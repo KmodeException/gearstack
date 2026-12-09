@@ -43,6 +43,20 @@
                 El plan se activa automáticamente al confirmarse el pago.
                 Procesamos pagos con {{ provider }}.
             </p>
+
+            {% if allow_manual_activation %}
+                <form method="post" action="{% url 'billing:activate_pro' %}" class="mt-6 border-t border-dashed border-slate-200 pt-6">
+                    {% csrf_token %}
+                    <button type="submit"
+                            class="w-full rounded-xl border border-slate-300 px-6 py-3 text-center text-sm font-semibold text-slate-700 hover:bg-slate-50 sm:w-auto">
+                        Activar Pro manualmente (modo demo)
+                    </button>
+                    <p class="mt-2 text-xs text-slate-500">
+                        Solo con <code>ALLOW_MANUAL_PRO_ACTIVATION=True</code>.
+                        En producción el plan se activa únicamente con el pago confirmado.
+                    </p>
+                </form>
+            {% endif %}
         </div>
 
         {% if subscription %}

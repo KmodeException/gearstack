@@ -49,6 +49,55 @@ class UpgradePageTests(TestCase):
         self.assertContains(response, "https://pago.example.cl/checkout")
 
 
+class ManualProActivationTests(TestCase):
+    """El endpoint de activacion manual solo existe para demostraciones."""
+
+    def setUp(self):
+        self.user = User.objects.create_user(
+            email="demo@example.com", password="ClaveSegura123"
+        )
+        self.workspace = Workspace.objects.create(owner=self.user, name="Taller")
+        self.client.login(username="demo@example.com", password="ClaveSegura123")
+
+    def test_button_hidden_when_flag_is_off(self):
+        response = self.client.get(reverse("billing:upgrade"))
+        self.assertFalse(response.context["allow_manual_activation"])
+        self.assertNotContains(response, "Activar Pro manualmente")
+
+    @override_settings(ALLOW_MANUAL_PRO_ACTIVATION=True)
+    def test_button_visible_when_flag_is_on(self):
+        response = self.client.get(reverse("billing:upgrade"))
+        self.assertTrue(response.context["allow_manual_activation"])
+        self.assertContains(response, "Activar Pro manualmente")
+
+    @override_settings(ALLOW_MANUAL_PRO_ACTIVATION=True)
+    def test_post_activates_pro(self):
+        response = self.client.post(reverse("billing:activate_pro"))
+        self.assertEqual(response.status_code, 302)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.plan, Workspace.Plan.PRO)
+
+    @override_settings(ALLOW_MANUAL_PRO_ACTIVATION=True)
+    def test_get_does_not_activate(self):
+        response = self.client.get(reverse("billing:activate_pro"))
+        self.assertEqual(response.status_code, 405)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.plan, Workspace.Plan.FREE)
+
+    def test_disabled_by_default(self):
+        response = self.client.post(reverse("billing:activate_pro"))
+        self.assertEqual(response.status_code, 405)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.plan, Workspace.Plan.FREE)
+
+    def test_requires_login(self):
+        self.client.logout()
+        response = self.client.post(reverse("billing:activate_pro"))
+        self.assertEqual(response.status_code, 302)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.plan, Workspace.Plan.FREE)
+
+
 @override_settings(BILLING_WEBHOOK_SECRET=SECRET, BILLING_PROVIDER="lemonsqueezy")
 class WebhookTests(TestCase):
     def setUp(self):

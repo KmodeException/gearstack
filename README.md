@@ -40,6 +40,9 @@ La app queda en <http://127.0.0.1:8000/>.
 
 ### Datos de prueba
 
+Para ver la aplicación por dentro (credenciales, recorrido manual y recorrido
+automático) ver **[docs/DEMO.md](docs/DEMO.md)**.
+
 El comando `seed_data` crea usuarios demo:
 
 | Email | Contraseña |

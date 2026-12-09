@@ -3,6 +3,7 @@
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.shortcuts import render
+from django.views.decorators.http import require_POST
 
 from accounts.models import Workspace
 
@@ -25,6 +26,9 @@ def upgrade(request):
         "items_remaining": workspace.items_remaining,
         "item_count": workspace.items_count,
         "provider": settings.BILLING_PROVIDER,
+        # Boton de activacion manual: solo aparece si el flag esta activo.
+        # En produccion es False y la unica via es el pago confirmado.
+        "allow_manual_activation": settings.ALLOW_MANUAL_PRO_ACTIVATION,
     }
     return render(request, "billing/upgrade.html", context)
 
@@ -42,11 +46,13 @@ def pricing(request):
     )
 
 
+@require_POST
 def activate_pro(request):
     """Mark a workspace as Pro. Useful for local/manual activation.
 
     In production this is handled exclusively by the billing webhook; this
     endpoint is disabled unless ALLOW_MANUAL_PRO_ACTIVATION is enabled.
+    POST only: activar el plan no puede ser el efecto de un simple GET.
     """
     if not settings.ALLOW_MANUAL_PRO_ACTIVATION:
         from django.http import HttpResponseNotAllowed
