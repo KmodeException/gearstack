@@ -12,9 +12,10 @@ exportación a CSV. Construido con Django + HTMX + Tailwind, en español.
 
 | Capa | Tecnología |
 |---|---|
-| Backend | Python 3.12 · Django 6.0 |
+| Backend | Python 3.12 · Django 6.1 |
 | Gestor de paquetes | [uv](https://github.com/astral-sh/uv) |
 | Base de datos | SQLite (desarrollo) · PostgreSQL 16 (producción) |
+| Cache | Redis 7 (producción) · local en memoria (desarrollo) |
 | Frontend | Django Templates · HTMX 1.9 (vendorizado) · Tailwind CSS 3 (compilado) |
 | Estáticos | WhiteNoise (con manifiesto y gzip) · CSS y JS propios, sin CDN |
 | Servidor | Gunicorn (workers sync) detrás de nginx |
@@ -87,9 +88,11 @@ gearstack/
 │   └── multiapps/          # topologia para VPS con varias apps
 ├── scripts/
 │   ├── verify_deploy.sh    # chequeos de Django contra la config de produccion
-│   └── test_docker_stack.sh  # prueba end-to-end del stack Docker en local
+│   ├── test_docker_stack.sh  # prueba end-to-end del stack Docker en local
+│   ├── test_rate_limits.py  # verifica los limites con la cache compartida
+│   └── demo_walkthrough.py  # recorrido automatico de la app
 ├── Dockerfile
-├── docker-compose.yml       # stack base (db + app) pensado para multi-app
+├── docker-compose.yml       # stack base (db + cache + app) pensado para multi-app
 ├── docker-compose.tls.yml   # override: nginx con TLS dentro del contenedor
 └── requirements.txt
 ```
@@ -130,6 +133,10 @@ ni modificar datos de otro tenant (cubierto por tests).
   `/` (buscar) y `n` (nuevo ítem) y respeto por `prefers-reduced-motion`.
 - **Activación Pro por webhook** con verificación de firma (Flow y Mercado
   Pago, los que funcionan desde Chile; también Stripe y Lemon Squeezy).
+- **Límites de peticiones** con contadores compartidos en Redis: 5 intentos
+  de login por combinación (IP, email), 30 por IP y 20 por email; 60
+  notificaciones de webhook por minuto. El contador es **uno solo para todos
+  los workers** de gunicorn, así que el límite no se multiplica.
 
 ---
 
@@ -158,6 +165,11 @@ Si `BILLING_WEBHOOK_SECRET` está vacío, el webhook **rechaza** la petición.
 Un webhook firmado correctamente pero sin credenciales del proveedor devuelve
 **503**, para que el proveedor reintente en vez de darla por rechazada.
 
+Además, el webhook solo acepta notificaciones con una marca de tiempo dentro
+de la ventana de `WEBHOOK_TIMESTAMP_TOLERANCE` (300 s): una notificación
+reenviada más tarde se rechaza. Y aplica un límite de 60 peticiones por
+minuto y IP, con el contador compartido en Redis.
+
 ---
 
 ## Tests
@@ -166,8 +178,10 @@ Un webhook firmado correctamente pero sin credenciales del proveedor devuelve
 uv run python manage.py test
 ```
 
-56 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
-límite del plan gratuito, exportación CSV y webhooks de facturación.
+79 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
+límite del plan gratuito, exportación CSV, webhooks de facturación, límites de
+peticiones con caché compartida y los controles de seguridad (CSP, anti-replay,
+CSV injection).
 
 ---
 
@@ -219,6 +233,7 @@ Las más críticas:
 | `CSRF_TRUSTED_ORIGINS` | Orígenes https permitidos para POST. |
 | `TRUST_PROXY_HEADERS` | `True` si la app está detrás de nginx (lee la IP real del cliente para los límites de peticiones). |
 | `DATABASE_URL` | `postgres://...` en producción. |
+| `REDIS_URL` | Caché compartida de los contadores de límites. **Obligatoria en producción**: sin ella cada worker cuenta por separado y el límite real se multiplica por el número de workers. |
 | `BILLING_WEBHOOK_SECRET` | Verifica la firma de los webhooks de pago. |
 | `WEBHOOK_TIMESTAMP_TOLERANCE` | Ventana anti-replay de las notificaciones de pago (300 s). |
 | `LOGIN_FAILURE_LIMIT` | Fallos de login permitidos por combinación (IP, email). |

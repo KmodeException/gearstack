@@ -8,17 +8,52 @@ controlar el stack con systemd en vez de Docker.
 ### Arch / CachyOS
 
 ```bash
-sudo pacman -S postgresql python
+sudo pacman -S postgresql python redis
 sudo systemctl enable --now postgresql
+sudo systemctl enable --now redis
 ```
 
 ### Debian / Ubuntu
 
 ```bash
 sudo apt update
-sudo apt install -y postgresql python3-venv nginx
+sudo apt install -y postgresql python3-venv nginx redis-server
 sudo systemctl enable --now postgresql
+sudo systemctl enable --now redis-server
 ```
+
+### Redis (la cache compartida de los limites de peticiones)
+
+Redis **no es opcional en produccion**: es lo que hace que los contadores de
+intentos de login y de notificaciones del webhook sean uno solo para todos los
+workers de gunicorn. Con la cache local de Django cada worker lleva el suyo y
+el limite real se multiplica por el numero de workers.
+
+Redis solo guarda contadores con vencimiento automatico, asi que no necesita
+persistir nada. Se ajusta en su archivo de configuracion (NO con un override
+de `ExecStart`, que dejaria fuera el resto de la configuracion):
+
+```bash
+sudo nano /etc/redis.conf
+```
+
+```ini
+bind 127.0.0.1
+protected-mode yes
+save ""
+appendonly no
+maxmemory 64mb
+maxmemory-policy allkeys-lru
+```
+
+```bash
+sudo systemctl restart redis
+redis-cli ping
+```
+
+`save ""` desactiva el snapshot en disco y `appendonly no` el log de
+operaciones: Redis no escribe nada en el disco, porque los contadores son
+ventanas de tiempo, no datos.
 
 ## 2. PostgreSQL: crear la base y el usuario
 
@@ -49,6 +84,18 @@ sudo nano /opt/gearstack/.env.production
 chmod 600 /opt/gearstack/.env.production
 chown gearstack:gearstack /opt/gearstack/.env.production
 ```
+
+En esta via Redis corre en el host, asi que la variable queda:
+
+```bash
+REDIS_URL=redis://127.0.0.1:6379/0
+```
+
+(Con Docker Compose el host es el servicio `cache`:
+`REDIS_URL=redis://cache:6379/0`.)
+
+Sin `REDIS_URL` la app **no arranca**: es una variable obligatoria en
+produccion.
 
 ## 5. Migraciones, estaticos y superusuario
 

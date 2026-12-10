@@ -7,8 +7,11 @@
 
 [Unit]
 Description=GearStack (Django + gunicorn)
-After=network.target postgresql.service
-Wants=postgresql.service
+# redis.service es el nombre en Arch/CachyOS; en Debian/Ubuntu el servicio se
+# llama redis-server.service. Wants= con una unidad inexistente no rompe el
+# arranque, asi que basta con esperar a la que exista.
+After=network.target postgresql.service redis.service
+Wants=postgresql.service redis.service
 
 [Service]
 Type=notify
