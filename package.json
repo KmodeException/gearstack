@@ -1,0 +1,26 @@
+{
+  "name": "gearstack",
+  "version": "1.0.0",
+  "description": "GearStack - inventario y equipos para negocios que hoy usan planillas.",
+  "directories": {
+    "doc": "docs"
+  },
+  "scripts": {
+    "css": "tailwindcss -i static/css/tailwind.src.css -o static/css/tailwind.css --minify",
+    "css:watch": "tailwindcss -i static/css/tailwind.src.css -o static/css/tailwind.css --watch"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/KmodeException/gearstack.git"
+  },
+  "type": "commonjs",
+  "bugs": {
+    "url": "https://github.com/KmodeException/gearstack/issues"
+  },
+  "homepage": "https://github.com/KmodeException/gearstack#readme",
+  "devDependencies": {
+    "htmx.org": "^1.9.12",
+    "tailwindcss": "^3.4.19"
+  },
+  "private": true
+}

@@ -103,6 +103,22 @@ class Item(models.Model):
             self.Status.LOST: "rose",
         }.get(self.status, "slate")
 
+    @property
+    def status_badge_class(self):
+        """Clases completas de la insignia de estado.
+
+        Se devuelven enteras y no se componen en la plantilla ("bg-{{ color
+        }}-100"): el CDN de Tailwind las inventa en runtime, pero un Tailwind
+        compilado con purgado de clases las ignoraria y la insignia saldría
+        sin estilo.
+        """
+        return {
+            self.Status.AVAILABLE: "bg-emerald-100 text-emerald-800 ring-1 ring-inset ring-emerald-200",
+            self.Status.IN_USE: "bg-amber-100 text-amber-800 ring-1 ring-inset ring-amber-200",
+            self.Status.MAINTENANCE: "bg-sky-100 text-sky-800 ring-1 ring-inset ring-sky-200",
+            self.Status.LOST: "bg-rose-100 text-rose-800 ring-1 ring-inset ring-rose-200",
+        }.get(self.status, "bg-slate-100 text-slate-700 ring-1 ring-inset ring-slate-200")
+
 
 class MovementLog(models.Model):
     """Audit trail of quantity and status changes on an item."""

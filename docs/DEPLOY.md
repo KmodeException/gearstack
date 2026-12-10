@@ -339,4 +339,4 @@ docker compose run --rm app python manage.py migrate <migracion_anterior>
 | 404 en los estáticos | `collectstatic` sin ejecutar | `docker compose run --rm app python manage.py collectstatic --noinput` |
 | `DisallowedHost` | `ALLOWED_HOSTS` no incluye el dominio | Añádelo separado por comas |
 | Webhook siempre 400 | Secreto distinto al del proveedor | Copia el `BILLING_WEBHOOK_SECRET` exacto |
-| CSS sin estilos | El CDN de Tailwind está bloqueado | El CSS local vive en `static/css/app.css`; compila Tailwind si quites el CDN |
+| CSS sin estilos | Falta el CSS compilado en la imagen | El CSS va **compilado y versionado** (`static/css/tailwind.css` + `static/css/app.css`); no hay CDN. Si cambias clases, recompila con `npm install && npm run css` y vuelve a construir la imagen |

@@ -1,76 +1,63 @@
 {% load static %}<!DOCTYPE html>
-<html lang="es" class="h-full">
+<html lang="es">
 <head>
     <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="theme-color" content="#4f46e5">
+    <meta name="color-scheme" content="light">
     <title>{% block title %}GearStack{% endblock %}</title>
     <meta name="description" content="GearStack - inventario y equipos para negocios que hoy usan planillas.">
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script>
-        tailwind.config = {
-            theme: {
-                extend: {
-                    colors: {
-                        brand: {
-                            50: '#eef2ff', 100: '#e0e7ff', 200: '#c7d2fe', 300: '#a5b4fc',
-                            400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca',
-                            800: '#3730a3', 900: '#312e81', 950: '#1e1b4b',
-                        }
-                    }
-                }
-            }
-        }
-    </script>
-    <script src="https://unpkg.com/htmx.org@1.9.12"></script>
+    <link rel="stylesheet" href="{% static 'css/tailwind.css' %}">
     <link rel="stylesheet" href="{% static 'css/app.css' %}">
+    <script src="{% static 'js/htmx.min.js' %}" defer></script>
     {% block head_extra %}{% endblock %}
 </head>
-<body class="h-full bg-slate-50 text-slate-900 antialiased">
+<body class="bg-slate-50 text-slate-900 antialiased">
+    <a href="#contenido" class="gs-skip-link">Saltar al contenido</a>
+
     {% block nav %}
-    <nav class="border-b border-slate-200 bg-white">
-        <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
+    <nav class="border-b border-slate-200 bg-white" aria-label="Navegación principal">
+        <div class="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-8">
             <a href="{% url 'landing' %}" class="flex items-center gap-2 text-lg font-bold tracking-tight">
-                <span class="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white">G</span>
-                GearStack
+                <span class="grid h-8 w-8 place-items-center rounded-lg bg-brand-600 text-white" aria-hidden="true">G</span>
+                <span>GearStack</span>
             </a>
-            <div class="flex items-center gap-3 text-sm">
-                {% if user.is_authenticated %}
-                    {% if current_workspace %}
-                        <span class="hidden items-center gap-2 rounded-full bg-slate-100 px-3 py-1 font-medium text-slate-600 sm:inline-flex">
-                            {{ current_workspace.name }}
-                            {% if current_workspace.is_pro %}
-                                <span class="rounded-full bg-brand-600 px-2 py-0.5 text-xs font-semibold text-white">Pro</span>
-                            {% endif %}
-                        </span>
-                    {% endif %}
-                    <a href="{% url 'inventory:dashboard' %}" class="font-medium text-slate-600 hover:text-slate-900">Inventario</a>
-                    {% if not current_workspace.is_pro %}
-                        <a href="{% url 'billing:upgrade' %}" class="rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white hover:bg-brand-700">Upgrade</a>
-                    {% endif %}
-                    <form method="post" action="{% url 'accounts:logout' %}">
-                        {% csrf_token %}
-                        <button type="submit" class="font-medium text-slate-500 hover:text-slate-900">Salir</button>
-                    </form>
-                {% else %}
-                    <a href="{% url 'accounts:login' %}" class="font-medium text-slate-600 hover:text-slate-900">Ingresar</a>
-                    <a href="{% url 'accounts:signup' %}" class="rounded-lg bg-brand-600 px-3 py-2 font-semibold text-white hover:bg-brand-700">Crear cuenta</a>
-                {% endif %}
+            <div class="flex items-center gap-2">
+                {% include "includes/nav_links.html" with gs_variant="desktop" %}
+                <button type="button"
+                        data-gs-nav-toggle
+                        aria-expanded="false"
+                        aria-controls="gs-nav-panel"
+                        class="inline-flex h-11 w-11 items-center justify-center rounded-lg border border-slate-300 text-slate-700 hover:bg-slate-100 md:hidden">
+                    <span aria-hidden="true">☰</span>
+                    <span class="sr-only">Abrir menú</span>
+                </button>
             </div>
+        </div>
+        <div id="gs-nav-panel" class="hidden border-t border-slate-200 md:hidden">
+            {% include "includes/nav_links.html" with gs_variant="mobile" %}
         </div>
     </nav>
     {% endblock %}
 
     {% if messages %}
-        <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+        <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8" role="status" aria-live="polite">
             {% for message in messages %}
-                <div class="mb-2 rounded-lg border px-4 py-3 text-sm font-medium {% if message.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% else %}border-rose-200 bg-rose-50 text-rose-800{% endif %}">
-                    {{ message }}
+                <div class="mb-2 flex items-start justify-between gap-3 rounded-lg border px-4 py-3 text-sm font-medium {% if message.tags == 'success' %}border-emerald-200 bg-emerald-50 text-emerald-800{% else %}border-rose-200 bg-rose-50 text-rose-800{% endif %}">
+                    <span>{{ message }}</span>
+                    <button type="button" data-gs-dismiss
+                            class="-mr-1 shrink-0 rounded px-1 text-lg leading-none opacity-60 hover:opacity-100">
+                        <span aria-hidden="true">&times;</span>
+                        <span class="sr-only">Cerrar aviso</span>
+                    </button>
                 </div>
             {% endfor %}
         </div>
     {% endif %}
 
-    {% block content %}{% endblock %}
+    <div id="contenido" tabindex="-1">
+        {% block content %}{% endblock %}
+    </div>
 
     {% block footer %}
     <footer class="mt-16 border-t border-slate-200 bg-white">
@@ -80,18 +67,203 @@
                 <a href="{{ SOURCE_URL }}" class="font-medium text-slate-600 underline hover:text-slate-900" rel="noopener">
                     Código fuente
                 </a>
-                <span class="mx-2 text-slate-300">|</span>
+                <span class="mx-2 text-slate-300" aria-hidden="true">|</span>
                 <span>Licencia AGPL-3.0</span>
             </p>
         </div>
     </footer>
     {% endblock %}
 
+    <noscript>
+        <div class="mx-auto max-w-7xl px-4 pt-4 sm:px-6 lg:px-8">
+            <p class="rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
+                La búsqueda en vivo y los modales necesitan JavaScript. El resto de la
+                aplicación (alta de items, edición y exportación) funciona sin él.
+            </p>
+        </div>
+    </noscript>
+
     <script>
-        // Ensure every HTMX request carries the CSRF token.
+        // Cada peticion HTMX lleva el token CSRF.
         document.body.addEventListener('htmx:configRequest', function (event) {
             event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';
         });
+
+        (function () {
+            'use strict';
+
+            var lastFocused = null;
+            // Disparador del modal cuando se abre con atajo (para devolver el foco al cerrar).
+            var focusTarget = null;
+
+            // ---------------------------------------------------------- menú móvil
+            var navToggle = document.querySelector('[data-gs-nav-toggle]');
+            var navPanel = document.getElementById('gs-nav-panel');
+            if (navToggle && navPanel) {
+                navToggle.addEventListener('click', function () {
+                    var willOpen = navPanel.classList.contains('hidden');
+                    navPanel.classList.toggle('hidden', !willOpen);
+                    navToggle.setAttribute('aria-expanded', willOpen ? 'true' : 'false');
+                });
+                // Al navegar en móvil, el menú se cierra solo.
+                navPanel.addEventListener('click', function (event) {
+                    if (event.target.closest('a')) {
+                        navPanel.classList.add('hidden');
+                        navToggle.setAttribute('aria-expanded', 'false');
+                    }
+                });
+            }
+
+            // ------------------------------------------------------- cerrar avisos
+            document.addEventListener('click', function (event) {
+                var dismiss = event.target.closest('[data-gs-dismiss]');
+                if (dismiss) {
+                    dismiss.closest('div[role="status"], .mb-2').remove();
+                }
+            });
+
+            // ------------------------------------------------------------ modales
+            function closeModal(modal) {
+                if (!modal) return;
+                modal.remove();
+                if (lastFocused && document.contains(lastFocused)) {
+                    lastFocused.focus();
+                }
+                lastFocused = null;
+            }
+
+            document.addEventListener('click', function (event) {
+                var close = event.target.closest('[data-gs-close]');
+                if (close) {
+                    closeModal(close.closest('.gs-modal'));
+                    return;
+                }
+                // Click en el fondo (fuera del panel) cierra el modal.
+                var modal = event.target.closest('.gs-modal');
+                if (modal && !event.target.closest('.gs-modal-panel')) {
+                    closeModal(modal);
+                }
+            });
+
+            var FOCUSABLE = [
+                'a[href]', 'button:not([disabled])', 'input:not([disabled]):not([type=hidden])',
+                'select:not([disabled])', 'textarea:not([disabled])', '[tabindex]:not([tabindex="-1"])'
+            ].join(',');
+
+            document.addEventListener('keydown', function (event) {
+                var modal = document.querySelector('.gs-modal');
+                if (!modal) return;
+
+                if (event.key === 'Escape') {
+                    event.preventDefault();
+                    closeModal(modal);
+                    return;
+                }
+                if (event.key !== 'Tab') return;
+
+                // Mantener el foco dentro del modal.
+                var nodes = Array.prototype.slice.call(modal.querySelectorAll(FOCUSABLE))
+                    .filter(function (node) { return node.offsetParent !== null; });
+                if (!nodes.length) return;
+                var first = nodes[0];
+                var last = nodes[nodes.length - 1];
+                if (event.shiftKey && document.activeElement === first) {
+                    event.preventDefault();
+                    last.focus();
+                } else if (!event.shiftKey && document.activeElement === last) {
+                    event.preventDefault();
+                    first.focus();
+                }
+            });
+
+            // Al inyectarse un modal, el foco entra en él.
+            var container = document.getElementById('modal-container');
+            if (container && window.MutationObserver) {
+                var observer = new MutationObserver(function () {
+                    var modal = container.querySelector('.gs-modal');
+                    if (!modal || modal.dataset.gsReady === '1') return;
+                    modal.dataset.gsReady = '1';
+                    lastFocused = focusTarget || document.activeElement;
+                    focusTarget = null;
+                    var field = modal.querySelector('input:not([type=hidden]), select, textarea');
+                    if (field) {
+                        field.focus();
+                    } else {
+                        var closeBtn = modal.querySelector('[data-gs-close]');
+                        if (closeBtn) closeBtn.focus();
+                    }
+                });
+                observer.observe(container, { childList: true, subtree: true });
+            }
+
+            // ------------------------------------------- confirmar borrado (2 pasos)
+            document.addEventListener('click', function (event) {
+                var open = event.target.closest('[data-gs-confirm-open]');
+                if (open) {
+                    var wrap = open.closest('[data-gs-confirm-wrap]');
+                    var panel = wrap && wrap.querySelector('[data-gs-confirm-panel]');
+                    if (!panel) return;
+                    open.classList.add('hidden');
+                    panel.classList.add('is-open');
+                    var confirmBtn = panel.querySelector('button[type="submit"]');
+                    if (confirmBtn) confirmBtn.focus();
+                    return;
+                }
+                var cancel = event.target.closest('[data-gs-confirm-cancel]');
+                if (cancel) {
+                    var wrap2 = cancel.closest('[data-gs-confirm-wrap]');
+                    var panel2 = wrap2 && wrap2.querySelector('[data-gs-confirm-panel]');
+                    if (!panel2) return;
+                    panel2.classList.remove('is-open');
+                    var trigger = wrap2.querySelector('[data-gs-confirm-open]');
+                    if (trigger) {
+                        trigger.classList.remove('hidden');
+                        trigger.focus();
+                    }
+                }
+            });
+
+            // --------------------------------------------------- ver contraseña
+            document.addEventListener('click', function (event) {
+                var toggle = event.target.closest('[data-gs-password-toggle]');
+                if (!toggle) return;
+                var field = toggle.parentElement.querySelector('input[type="password"], input[type="text"]');
+                if (!field) return;
+                var showing = field.type === 'text';
+                field.type = showing ? 'password' : 'text';
+                toggle.textContent = showing ? 'Ver' : 'Ocultar';
+                toggle.setAttribute('aria-label', showing ? 'Mostrar la contraseña' : 'Ocultar la contraseña');
+            });
+
+            // ------------------------------------------------------------ atajos
+            document.addEventListener('keydown', function (event) {
+                var target = event.target;
+                var typing = target && (
+                    target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' ||
+                    target.tagName === 'SELECT' || target.isContentEditable
+                );
+                if (typing || event.ctrlKey || event.metaKey || event.altKey) return;
+
+                // "/" enfoca el buscador.
+                if (event.key === '/') {
+                    var search = document.getElementById('search');
+                    if (search) {
+                        event.preventDefault();
+                        search.focus();
+                        search.select();
+                    }
+                }
+                // "n" abre el alta de item.
+                if (event.key === 'n' || event.key === 'N') {
+                    var newItem = document.querySelector('[data-gs-new-item]');
+                    if (newItem) {
+                        event.preventDefault();
+                        focusTarget = newItem;
+                        newItem.click();
+                    }
+                }
+            });
+        })();
     </script>
     {% block scripts %}{% endblock %}
 </body>

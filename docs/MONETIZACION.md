@@ -156,7 +156,7 @@ Otros cambios:
   existe y es `False` por defecto.
 - Un webhook con credenciales faltantes devuelve **503**, no 400: es un
   problema nuestro y el proveedor debe reintentar, no darla por rechazada.
-- 50 tests (antes 43).
+- 56 tests (antes 43).
 
 ---
 

@@ -1,7 +1,144 @@
 /* GearStack - estilos locales complementarios a Tailwind. */
 
+/*
+  1. Accesibilidad (foco, skip link, movimiento reducido)
+  2. Tablas responsive: en pantallas chicas cada fila pasa a tarjeta
+  3. Modales (dialog) y sus animaciones
+  4. Micro-interacciones: spinners, confirmar borrado, toasts
+*/
+
 :root {
     --gs-brand: #4f46e5;
+    --gs-focus: #4338ca;
+}
+
+/* --------------------------------------------------------------------- */
+/* 1. Accesibilidad                                                     */
+/* --------------------------------------------------------------------- */
+
+html {
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
+body {
+    overflow-wrap: break-word;
+}
+
+/* Foco visible solo con teclado. El :focus-visible nativo se respeta. */
+:focus-visible {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 2px;
+    border-radius: 4px;
+}
+
+/* Safari no soporta :focus-visible en todos los casos. */
+.focus-ring:focus {
+    outline: 2px solid var(--gs-focus);
+    outline-offset: 2px;
+}
+
+/* Enlace de salto: aparece al tabular. */
+.gs-skip-link {
+    position: absolute;
+    left: -9999px;
+    top: 0;
+    z-index: 100;
+    padding: 0.75rem 1rem;
+    background: var(--gs-brand);
+    color: #fff;
+    font-weight: 600;
+    border-bottom-right-radius: 0.5rem;
+}
+
+.gs-skip-link:focus {
+    left: 0;
+}
+
+/* Respetar la preferencia de menos movimiento. */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
+}
+
+/* --------------------------------------------------------------------- */
+/* 2. Tablas responsive                                                  */
+/* --------------------------------------------------------------------- */
+
+/*
+  En pantallas chicas (<768px) la tabla se convierte en tarjetas: cada
+  celda muestra su etiqueta via data-label. Sin scroll horizontal ni
+  contenido cortado, que es lo que pasaba con overflow-hidden.
+*/
+@media (max-width: 767px) {
+    .gs-table,
+    .gs-table tbody,
+    .gs-table tr,
+    .gs-table td {
+        display: block;
+        width: 100%;
+    }
+
+    .gs-table thead {
+        display: none;
+    }
+
+    .gs-table tr {
+        border-bottom: 1px solid #e2e8f0;
+        padding: 0.75rem 0;
+    }
+
+    .gs-table tr:last-child {
+        border-bottom: 0;
+    }
+
+    .gs-table td {
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 1rem;
+        padding: 0.375rem 1rem;
+        text-align: right;
+    }
+
+    .gs-table td::before {
+        content: attr(data-label);
+        flex: 0 0 auto;
+        font-size: 0.75rem;
+        font-weight: 600;
+        text-transform: uppercase;
+        letter-spacing: 0.04em;
+        color: #64748b;
+        text-align: left;
+    }
+
+    /* La primera celda es el titulo: no lleva etiqueta. */
+    .gs-table td[data-label=""]::before {
+        content: none;
+    }
+
+    /* Las acciones se apilan y se hacen grandes para el dedo. */
+    .gs-table td.gs-cell-actions {
+        justify-content: flex-end;
+        gap: 0.5rem;
+        padding-top: 0.75rem;
+    }
+
+    .gs-table td.gs-cell-actions a,
+    .gs-table td.gs-cell-actions button {
+        min-height: 2.5rem;
+        display: inline-flex;
+        align-items: center;
+        padding: 0 0.75rem;
+        border-radius: 0.5rem;
+        border: 1px solid #cbd5e1;
+    }
 }
 
 /* Scrollbar discreto para las tablas largas del inventario. */
@@ -24,10 +161,82 @@
     background-color: transparent;
 }
 
-/* Foco visible solo por teclado (accesibilidad). */
-:focus-visible {
-    outline: 2px solid var(--gs-brand);
-    outline-offset: 2px;
+/* --------------------------------------------------------------------- */
+/* 3. Modales                                                            */
+/* --------------------------------------------------------------------- */
+
+.gs-modal {
+    animation: gs-fade-in 140ms ease-out;
+}
+
+.gs-modal-panel {
+    animation: gs-pop-in 160ms cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes gs-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+}
+
+@keyframes gs-pop-in {
+    from { opacity: 0; transform: translateY(8px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+/* En pantallas chicas el modal ocupa casi toda la pantalla y el contenido
+   puede hacer scroll sin que el formulario se salga de la vista. */
+.gs-modal-panel {
+    max-height: calc(100dvh - 2rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+}
+
+/* --------------------------------------------------------------------- */
+/* 4. Micro-interacciones                                                */
+/* --------------------------------------------------------------------- */
+
+/* Indicador de carga de HTMX. */
+.gs-indicator {
+    opacity: 0;
+    transition: opacity 120ms ease-in-out;
+}
+
+.htmx-request .gs-indicator,
+.htmx-request.htmx-indicator {
+    opacity: 1;
+}
+
+.gs-spinner {
+    display: inline-block;
+    width: 1rem;
+    height: 1rem;
+    border: 2px solid currentColor;
+    border-right-color: transparent;
+    border-radius: 9999px;
+    animation: gs-spin 700ms linear infinite;
+}
+
+@keyframes gs-spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Confirmacion de borrado en dos pasos (reemplaza al confirm() nativo). */
+.gs-confirm {
+    display: none;
+    align-items: center;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+}
+
+.gs-confirm.is-open {
+    display: flex;
+}
+
+.gs-confirm-question {
+    font-size: 0.8125rem;
+    color: #9f1239;
+    font-weight: 600;
 }
 
 /* Resalta la fila bajo el cursor en tablas interactivas. */
@@ -39,7 +248,10 @@
     background-color: #f8fafc;
 }
 
-/* Impresion: solo el contenido util. */
+/* --------------------------------------------------------------------- */
+/* 5. Impresion                                                          */
+/* --------------------------------------------------------------------- */
+
 @media print {
     nav,
     footer,

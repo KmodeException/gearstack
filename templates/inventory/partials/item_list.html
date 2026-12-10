@@ -1,45 +1,66 @@
+{% comment %}
+Filas del inventario. En pantallas chicas la tabla se convierte en tarjetas
+(ver .gs-table en app.css): cada celda lleva su etiqueta en data-label.
+{% endcomment %}
 {% for item in items %}
-<tr class="border-b border-slate-100 hover:bg-slate-50">
-    <td class="px-4 py-3">
-        <a href="{% url 'inventory:item_detail' item.pk %}" class="font-semibold text-slate-900 hover:text-brand-700">{{ item.name }}</a>
+<tr class="gs-row-hover border-b border-slate-100">
+    <td data-label="" class="px-4 py-3">
+        <a href="{% url 'inventory:item_detail' item.pk %}" class="font-semibold text-slate-900 hover:text-brand-700">
+            {{ item.name }}
+        </a>
         {% if item.sku_or_serial %}
             <p class="text-xs text-slate-500">{{ item.sku_or_serial }}</p>
         {% endif %}
     </td>
-    <td class="px-4 py-3">
+    <td data-label="Categoría" class="px-4 py-3">
         {% if item.category %}
             <span class="inline-flex items-center gap-1.5 rounded-full px-2 py-1 text-xs font-medium"
                   style="background-color: {{ item.category.color_hex }}1a; color: {{ item.category.color_hex }};">
-                <span class="h-2 w-2 rounded-full" style="background-color: {{ item.category.color_hex }};"></span>
+                <span class="h-2 w-2 rounded-full" style="background-color: {{ item.category.color_hex }};" aria-hidden="true"></span>
                 {{ item.category.name }}
             </span>
         {% else %}
             <span class="text-slate-400">Sin categoría</span>
         {% endif %}
     </td>
-    <td class="px-4 py-3 text-slate-700">{{ item.quantity }}</td>
-    <td class="px-4 py-3">
-        <span class="rounded-full bg-{{ item.status_color }}-100 px-2 py-1 text-xs font-semibold text-{{ item.status_color }}-700">
+    <td data-label="Cantidad" class="px-4 py-3 text-slate-700">{{ item.quantity }}</td>
+    <td data-label="Estado" class="px-4 py-3">
+        <span class="inline-flex items-center rounded-full px-2 py-1 text-xs font-semibold {{ item.status_badge_class }}">
             {{ item.status_label }}
         </span>
     </td>
-    <td class="px-4 py-3 text-slate-600">{{ item.assigned_to|default:"-" }}</td>
-    <td class="px-4 py-3 text-right text-sm">
+    <td data-label="Asignado a" class="px-4 py-3 text-slate-600">{{ item.assigned_to|default:"-" }}</td>
+    <td data-label="" class="gs-cell-actions px-4 py-3 text-right text-sm">
         <a href="{% url 'inventory:item_detail' item.pk %}"
+           aria-label="Ver el detalle de {{ item.name }}"
            class="font-medium text-slate-500 hover:text-slate-900">Ver</a>
         <button type="button"
                 hx-get="{% url 'inventory:item_edit_modal' item.pk %}"
                 hx-target="#modal-container"
                 hx-swap="innerHTML"
+                aria-label="Editar {{ item.name }}"
                 class="ml-3 font-medium text-brand-600 hover:text-brand-800">Editar</button>
         <form method="post" action="{% url 'inventory:item_delete' item.pk %}"
               hx-post="{% url 'inventory:item_delete' item.pk %}"
               hx-target="#item-table-body"
               hx-swap="innerHTML"
-              class="inline"
-              onsubmit="return confirm('¿Eliminar este ítem?');">
+              class="inline">
             {% csrf_token %}
-            <button type="submit" class="ml-3 font-medium text-rose-600 hover:text-rose-800">Eliminar</button>
+            <span data-gs-confirm-wrap class="inline-flex">
+                <button type="button"
+                        data-gs-confirm-open
+                        aria-label="Eliminar {{ item.name }}"
+                        class="ml-3 font-medium text-rose-600 hover:text-rose-800">Eliminar</button>
+                <span class="gs-confirm" data-gs-confirm-panel>
+                    <span class="gs-confirm-question">¿Eliminar "{{ item.name }}"?</span>
+                    <button type="submit"
+                            aria-label="Confirmar la eliminación de {{ item.name }}"
+                            class="rounded-md bg-rose-600 px-2 py-1 text-xs font-semibold text-white hover:bg-rose-700">Sí</button>
+                    <button type="button"
+                            data-gs-confirm-cancel
+                            class="rounded-md border border-slate-300 px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-slate-50">No</button>
+                </span>
+            </span>
         </form>
     </td>
 </tr>
@@ -47,9 +68,19 @@
 <tr>
     <td colspan="6" class="px-4 py-12 text-center text-slate-500">
         {% if query %}
-            No encontramos ítems que coincidan con "{{ query }}".
+            <p class="font-medium text-slate-700">No encontramos ítems que coincidan con "{{ query }}".</p>
+            <p class="mt-1 text-sm">Prueba con otro nombre, SKU o responsable.</p>
         {% else %}
-            Todavía no hay ítems en el inventario. Agrega el primero.
+            <p class="font-medium text-slate-700">Todavía no hay ítems en el inventario.</p>
+            <p class="mt-1 text-sm">Agrega el primero y empieza a ordenar tu equipo.</p>
+            <button type="button"
+                    data-gs-new-item
+                    hx-get="{% url 'inventory:item_form_modal' %}"
+                    hx-target="#modal-container"
+                    hx-swap="innerHTML"
+                    class="mt-4 inline-flex min-h-[2.75rem] items-center rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">
+                <span aria-hidden="true">+</span> Agregar el primer ítem
+            </button>
         {% endif %}
     </td>
 </tr>

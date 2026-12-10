@@ -1,13 +1,17 @@
-<div class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
-     hx-on:click-outside="this.remove()">
-    <div class="w-full max-w-lg rounded-2xl bg-white p-6 shadow-xl"
-         hx-on:click="event.stopPropagation()">
-        <div class="mb-5 flex items-start justify-between">
-            <h2 class="text-lg font-bold text-slate-900">
+<div class="gs-modal fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 p-0 sm:items-center sm:p-4"
+     role="dialog"
+     aria-modal="true"
+     aria-labelledby="gs-modal-title">
+    <div class="gs-modal-panel w-full max-w-lg rounded-t-2xl bg-white p-6 shadow-xl sm:rounded-2xl">
+        <div class="mb-5 flex items-start justify-between gap-4">
+            <h2 id="gs-modal-title" class="text-lg font-bold text-slate-900">
                 {% if item %}Editar ítem{% else %}Nuevo ítem{% endif %}
             </h2>
-            <button type="button" hx-get="#" hx-target="this" hx-swap="outerHTML"
-                    class="text-slate-400 hover:text-slate-700" onclick="this.closest('.fixed').remove()">✕</button>
+            <button type="button" data-gs-close
+                    class="-mr-2 -mt-1 grid h-9 w-9 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700">
+                <span aria-hidden="true">✕</span>
+                <span class="sr-only">Cerrar</span>
+            </button>
         </div>
 
         <form method="post"
@@ -21,16 +25,20 @@
             {% csrf_token %}
 
             {% if form.non_field_errors %}
-                <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
+                <div class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700" role="alert">
                     {{ form.non_field_errors }}
                 </div>
             {% endif %}
 
             <div class="space-y-4">
                 <div>
-                    <label for="{{ form.name.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Nombre</label>
+                    <label for="{{ form.name.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">
+                        Nombre <span class="text-rose-600" aria-hidden="true">*</span>
+                    </label>
                     {{ form.name }}
-                    {% if form.name.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.name.errors.0 }}</p>{% endif %}
+                    {% if form.name.errors %}
+                        <p id="{{ form.name.id_for_label }}-error" class="mt-1 text-xs text-rose-600">{{ form.name.errors.0 }}</p>
+                    {% endif %}
                 </div>
 
                 <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
@@ -52,7 +60,9 @@
                     <div>
                         <label for="{{ form.quantity.id_for_label }}" class="mb-1 block text-sm font-medium text-slate-700">Cantidad</label>
                         {{ form.quantity }}
-                        {% if form.quantity.errors %}<p class="mt-1 text-xs text-rose-600">{{ form.quantity.errors.0 }}</p>{% endif %}
+                        {% if form.quantity.errors %}
+                            <p id="{{ form.quantity.id_for_label }}-error" class="mt-1 text-xs text-rose-600">{{ form.quantity.errors.0 }}</p>
+                        {% endif %}
                     </div>
                 </div>
 
@@ -67,8 +77,8 @@
                 </div>
             </div>
 
-            <div class="mt-6 flex justify-end gap-3">
-                <button type="button" onclick="this.closest('.fixed').remove()"
+            <div class="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+                <button type="button" data-gs-close
                         class="rounded-lg px-4 py-2 text-sm font-medium text-slate-600 hover:bg-slate-100">Cancelar</button>
                 <button type="submit"
                         class="rounded-lg bg-brand-600 px-4 py-2 text-sm font-semibold text-white hover:bg-brand-700">

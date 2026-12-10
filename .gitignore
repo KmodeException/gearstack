@@ -161,6 +161,7 @@ deploy/certs/
 
 # Binarios de herramientas descargados localmente
 .tools/
+node_modules/
 
 # Spyder project settings
 .spyderproject

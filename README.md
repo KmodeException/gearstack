@@ -15,8 +15,8 @@ exportación a CSV. Construido con Django + HTMX + Tailwind, en español.
 | Backend | Python 3.12 · Django 6.0 |
 | Gestor de paquetes | [uv](https://github.com/astral-sh/uv) |
 | Base de datos | SQLite (desarrollo) · PostgreSQL 16 (producción) |
-| Frontend | Django Templates · HTMX 1.9 · Tailwind CSS 3 |
-| Estáticos | WhiteNoise (con manifiesto y gzip) |
+| Frontend | Django Templates · HTMX 1.9 (vendorizado) · Tailwind CSS 3 (compilado) |
+| Estáticos | WhiteNoise (con manifiesto y gzip) · CSS y JS propios, sin CDN |
 | Servidor | Gunicorn (workers sync) detrás de nginx |
 | Despliegue | Docker Compose (VPS) o systemd nativo |
 
@@ -37,6 +37,21 @@ uv run python manage.py runserver
 ```
 
 La app queda en <http://127.0.0.1:8000/>.
+
+### Estilos (Tailwind)
+
+El CSS de Tailwind va **compilado y versionado** (`static/css/tailwind.css`) y
+HTMX está **vendorizado** (`static/js/htmx.min.js`): la app no depende de ningún
+CDN, así que funciona sin salida a internet y no filtra la IP de quien la
+visita. Node hace falta solo para recompilar estilos:
+
+```bash
+npm install            # tailwindcss + htmx.org (devDependencies)
+npm run css            # recompila static/css/tailwind.css
+npm run css:watch      # recompila al guardar
+```
+
+Si editas clases en las plantillas, recompila y commitea el CSS generado.
 
 ### Datos de prueba
 
@@ -64,7 +79,10 @@ gearstack/
 ├── inventory/              # Category, Item, MovementLog + comandos seed_data
 ├── billing/                # SubscriptionStatus + webhooks de activación Pro
 ├── templates/              # base, landing, dashboard, modales, upgrade
-├── static/                 # css/js locales
+│   └── includes/           # navegación compartida (desktop y móvil)
+├── static/                 # css/js locales (Tailwind compilado + HTMX vendorizado)
+├── tailwind.config.js      # configuración de Tailwind (con safelist)
+├── package.json            # scripts de compilación del CSS
 ├── deploy/                 # nginx, systemd y guia VPS sin Docker
 │   └── multiapps/          # topologia para VPS con varias apps
 ├── scripts/
@@ -106,6 +124,10 @@ ni modificar datos de otro tenant (cubierto por tests).
 - **Exportación a CSV** respetando los filtros activos.
 - **Plan gratuito limitado a 30 ítems**, con muro de pago y redirección a la
   pantalla de upgrade.
+- **Interfaz responsive y accesible**: en móvil la tabla se convierte en tarjetas
+  (sin scroll horizontal), con foco visible, `skip link`, navegación por teclado
+  en los modales (foco atrapado, `Escape` cierra y devuelve el foco), atajos
+  `/` (buscar) y `n` (nuevo ítem) y respeto por `prefers-reduced-motion`.
 - **Activación Pro por webhook** con verificación de firma (Flow y Mercado
   Pago, los que funcionan desde Chile; también Stripe y Lemon Squeezy).
 
@@ -144,7 +166,7 @@ Un webhook firmado correctamente pero sin credenciales del proveedor devuelve
 uv run python manage.py test
 ```
 
-50 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
+56 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
 límite del plan gratuito, exportación CSV y webhooks de facturación.
 
 ---
