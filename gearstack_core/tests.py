@@ -4,11 +4,14 @@ import importlib
 import os
 import re
 
+from unittest import mock
+
 from django.core.exceptions import ImproperlyConfigured
 from django.test import SimpleTestCase, TestCase
 from django.urls import reverse
 
-from gearstack_core.settings.base import INSECURE_DEFAULT_SECRET_KEY
+from gearstack_core import throttling
+from gearstack_core.settings.base import INSECURE_DEFAULT_SECRET_KEY, build_caches
 
 
 class ContentSecurityPolicyTests(TestCase):
@@ -35,12 +38,44 @@ class ContentSecurityPolicyTests(TestCase):
         self.assertIn("connect-src 'self'", policy)
 
 
+class SharedCacheTests(SimpleTestCase):
+    """Los contadores de rate limit deben vivir en una cache compartida."""
+
+    def test_redis_is_used_when_the_url_is_present(self):
+        caches = build_caches("redis://cache:6379/0")
+        self.assertEqual(
+            caches["default"]["BACKEND"],
+            "django.core.cache.backends.redis.RedisCache",
+        )
+        self.assertEqual(caches["default"]["LOCATION"], "redis://cache:6379/0")
+
+    def test_local_cache_is_the_fallback(self):
+        caches = build_caches("")
+        self.assertEqual(
+            caches["default"]["BACKEND"],
+            "django.core.cache.backends.locmem.LocMemCache",
+        )
+
+    def test_a_cache_outage_does_not_block_or_crash(self):
+        """Si Redis cae, los limites se desactivan: nadie se queda sin entrar."""
+        with mock.patch("gearstack_core.throttling.cache") as fake:
+            fake.add.side_effect = RuntimeError("redis caido")
+            fake.get.side_effect = RuntimeError("redis caido")
+            fake.incr.side_effect = RuntimeError("redis caido")
+            fake.delete.side_effect = RuntimeError("redis caido")
+
+            self.assertEqual(throttling.hit("clave"), 0)
+            self.assertFalse(throttling.is_blocked("clave", 1))
+            throttling.clear("clave")
+
+
 class ProductionSettingsTests(SimpleTestCase):
     """En produccion la app no debe arrancar con una SECRET_KEY conocida."""
 
     BASE_ENV = {
         "DATABASE_URL": "sqlite:///:memory:",
         "ALLOWED_HOSTS": "ejemplo.cl",
+        "REDIS_URL": "redis://cache:6379/0",
     }
     # Entorno valido para restaurar el modulo al final de cada prueba.
     SAFE_ENV = {**BASE_ENV, "DJANGO_SECRET_KEY": "clave-de-referencia-para-los-tests"}
@@ -77,3 +112,14 @@ class ProductionSettingsTests(SimpleTestCase):
     def test_unique_secret_key_starts_fine(self):
         environ = {**self.BASE_ENV, "DJANGO_SECRET_KEY": "clave-aleatoria-de-prueba-1234"}
         self._reload_production(environ)
+
+    def test_redis_url_is_required(self):
+        """Sin cache compartida los limites serian por proceso."""
+        environ = {
+            **self.BASE_ENV,
+            "DJANGO_SECRET_KEY": "clave-aleatoria-de-prueba-1234",
+        }
+        environ.pop("REDIS_URL")
+        with self.assertRaises(ImproperlyConfigured) as contexto:
+            self._reload_production(environ)
+        self.assertIn("REDIS_URL", str(contexto.exception))

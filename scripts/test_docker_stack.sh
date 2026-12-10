@@ -13,6 +13,8 @@
 #   - alta de usuario, inicio de sesion y creacion de items
 #   - busqueda en vivo (HTMX), export CSV y estaticos hasheados
 #   - el webhook rechaza una firma invalida con 400
+#   - los limites de peticiones se respetan y el contador es compartido
+#     (Redis) entre los workers de gunicorn
 #
 set -euo pipefail
 
@@ -216,7 +218,19 @@ case "$PROVIDER" in
         ;;
 esac
 
-# ---------------------------------------------------------------------------
+# -----------------------------------------------------------------------------
+step "9/9 Limites de peticiones con cache compartida"
+RATE_LOG="$(mktemp -t gearstack-rate-limits.XXXXXX)"
+if uv run python scripts/test_rate_limits.py --base "${BASE}" >"$RATE_LOG" 2>&1; then
+    ok "limites de peticiones (contador compartido en Redis)"
+    tail -2 "$RATE_LOG" | sed "s/^/    /"
+else
+    bad "los limites de peticiones fallaron"
+    tail -25 "$RATE_LOG" | sed "s/^/    /"
+fi
+rm -f "$RATE_LOG"
+
+# -----------------------------------------------------------------------------
 printf '\n\033[1mResultado: %d OK, %d FAIL\033[0m\n' "$PASS" "$FAIL"
 if [ "$FAIL" -gt 0 ]; then
     echo "Stack left up for inspection (--teardown to remove it)." >&2

@@ -6,6 +6,7 @@ convenience; real deployments should inject real environment variables
 instead (12-factor).
 """
 
+import logging
 import os
 from pathlib import Path
 
@@ -241,6 +242,51 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@gearstack.app")
+
+# --------------------------------------------------------------------------
+# Cache
+# --------------------------------------------------------------------------
+# La cache guarda los contadores de los limites de peticiones (intentos de
+# login y notificaciones del webhook). Con la cache local de Django
+# (LocMemCache) cada worker de gunicorn lleva su propio contador, asi que el
+# limite real se multiplica por el numero de workers. Con Redis hay un solo
+# contador y el limite se respeta de verdad.
+REDIS_URL = env("REDIS_URL", default="")
+
+
+def build_caches(redis_url: str) -> dict:
+    """Configuracion de cache segun haya Redis compartido o no."""
+    if redis_url:
+        return {
+            "default": {
+                "BACKEND": "django.core.cache.backends.redis.RedisCache",
+                "LOCATION": redis_url,
+                "OPTIONS": {
+                    # Si Redis esta caido la peticion no se queda esperando:
+                    # los contadores degradan a "sin limite" en vez de tumbar
+                    # el inicio de sesion de toda la app.
+                    "socket_connect_timeout": 2,
+                    "socket_timeout": 2,
+                },
+            }
+        }
+    return {
+        "default": {
+            "BACKEND": "django.core.cache.backends.locmem.LocMemCache",
+            "LOCATION": "gearstack-local",
+        }
+    }
+
+
+CACHES = build_caches(REDIS_URL)
+
+if not REDIS_URL and not DEBUG:
+    logging.getLogger(__name__).warning(
+        "REDIS_URL no esta definido: los contadores de rate limit quedan "
+        "por proceso (LocMemCache) y el limite real se multiplica por el "
+        "numero de workers de gunicorn."
+    )
+
 
 # --------------------------------------------------------------------------
 # Logging

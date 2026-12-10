@@ -20,6 +20,8 @@ psycopg==3.3.10
     # via gearstack
 psycopg-binary==3.3.10 ; implementation_name != 'pypy'
     # via psycopg
+redis==8.2.0
+    # via gearstack
 sqlparse==0.5.5
     # via django
 typing-extensions==4.16.0 ; python_full_version < '3.13'

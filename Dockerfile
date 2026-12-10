@@ -36,10 +36,13 @@ COPY . .
 
 # Los estaticos se compilan en build time con un SECRET_KEY descartable:
 # el manifiesto de WhiteNoise depende solo de los archivos estaticos.
+# REDIS_URL es un placeholder: collectstatic no se conecta a Redis, pero los
+# settings de produccion exigen que la variable exista.
 RUN DJANGO_SETTINGS_MODULE=gearstack_core.settings.production \
     DJANGO_SECRET_KEY=build-time-placeholder-not-a-real-secret \
     DATABASE_URL=sqlite:////tmp/build.sqlite3 \
     ALLOWED_HOSTS=localhost \
+    REDIS_URL=redis://localhost:6379/0 \
     python manage.py collectstatic --noinput
 
 # ---------------------------------------------------------------------------

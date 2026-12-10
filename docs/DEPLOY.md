@@ -240,6 +240,32 @@ Guía completa, con los archivos de ejemplo y el troubleshooting:
   pueden ir al propio dominio
 - logs a stdout con formato
 
+### Cache compartida (Redis)
+
+El compose incluye un servicio `cache` (Redis 7) que guarda **solo** los
+contadores de los límites de peticiones:
+
+- No se persiste en disco (`--save ""`): los contadores son ventanas de
+  tiempo, no datos.
+- Memoria acotada a 64 MB con política `allkeys-lru`.
+- Se publica **solo en loopback** (`127.0.0.1:${CACHE_PORT}`), nunca fuera
+  del host.
+- En una VPS con varias apps, cada una usa su propio `CACHE_PORT`, igual que
+  `APP_PORT`.
+
+La URL que usa la app va en `.env.production`:
+
+```bash
+REDIS_URL=redis://cache:6379/0          # con Docker Compose
+REDIS_URL=redis://127.0.0.1:6379/0      # con la via systemd (Redis en el host)
+```
+
+> [!TIP]
+> Para comprobar el límite con varios workers:
+> `./scripts/test_rate_limits.py` (o `uv run python scripts/test_rate_limits.py`).
+> El script verifica el comportamiento **y** lee el contador directamente en
+> Redis: si el contador no está ahí, es que la caché no es compartida.
+
 ### Límites de peticiones (contra abuso y fuerza bruta)
 
 | Control | Por defecto | Qué corta |
@@ -255,11 +281,16 @@ Todos se pueden ajustar por entorno; los valores por defecto están en
 `.env.production.example`.
 
 > [!WARNING]
-> Los contadores viven en la **caché de Django**, que por defecto es
-> `LocMemCache`: **es memoria por proceso**. Con varios workers de gunicorn
-> (`GUNICORN_WORKERS=3`) el límite real es hasta 3 veces mayor, porque cada
-> worker lleva su propio contador. Para que los límites sean exactos hay que
-> configurar una caché compartida (Redis/Memcached) en `CACHES`.
+> Los contadores viven en la **caché de Django**. En producción la caché es
+> **Redis** (`REDIS_URL`), que es compartida: el contador es UNO SOLO para
+> todos los workers de gunicorn y el límite se respeta de verdad. Con la
+> caché local (`LocMemCache`) cada worker lleva el suyo y el límite real se
+> multiplica por el número de workers.
+>
+> `REDIS_URL` es **obligatoria en producción**: la app no arranca sin ella.
+> Si Redis se cae, los contadores degradan a "sin límite" (con un aviso en
+> el log) en vez de dejar sin entrar a nadie: la disponibilidad de la app
+> manda sobre la protección en ese escenario.
 
 ### Cosas que debes hacer tú
 

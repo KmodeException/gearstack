@@ -17,7 +17,8 @@
 # usa el override:  docker compose -f docker-compose.yml -f docker-compose.tls.yml up -d
 #
 # Variables de infraestructura (.env, leido por compose):
-#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, APP_PORT, COMPOSE_PROJECT_NAME
+#   POSTGRES_DB, POSTGRES_USER, POSTGRES_PASSWORD, APP_PORT, CACHE_PORT,
+#   COMPOSE_PROJECT_NAME
 
 services:
   db:
@@ -39,6 +40,33 @@ services:
     expose:
       - "5432"
 
+  cache:
+    image: redis:7-alpine
+    restart: unless-stopped
+    # Solo guarda los contadores de rate limit: no hace falta persistirlos,
+    # asi que se desactiva el snapshot en disco y se acota la memoria.
+    command:
+      - redis-server
+      - --save
+      - ""
+      - --appendonly
+      - "no"
+      - --maxmemory
+      - 64mb
+      - --maxmemory-policy
+      - allkeys-lru
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 5s
+    # La cache solo se publica en loopback (para poder inspeccionarla desde
+    # el host). El puerto sale de CACHE_PORT: en una VPS con varias apps cada
+    # una usa el suyo, igual que APP_PORT.
+    ports:
+      - "127.0.0.1:${CACHE_PORT:-6379}:6379"
+
   app:
     build:
       context: .
@@ -58,6 +86,8 @@ services:
       GUNICORN_BIND: 0.0.0.0:8000
     depends_on:
       db:
+        condition: service_healthy
+      cache:
         condition: service_healthy
     # Solo loopback: el reverse proxy del HOST enruta por dominio hacia aqui.
     # Asi varias apps conviven en la misma VPS sin pelear por 80/443.

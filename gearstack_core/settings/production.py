@@ -23,6 +23,15 @@ if not os.environ.get("DATABASE_URL"):
 if not os.environ.get("ALLOWED_HOSTS"):
     raise ImproperlyConfigured("ALLOWED_HOSTS must be set in production.")
 
+# La cache compartida es lo que hace que los contadores de rate limit sean
+# globales: con la cache local de Django cada worker de gunicorn lleva el
+# suyo y el limite se multiplica por el numero de workers.
+if not os.environ.get("REDIS_URL"):
+    raise ImproperlyConfigured(
+        "REDIS_URL must be set in production: the shared cache is what makes "
+        "the rate limit counters global across gunicorn workers."
+    )
+
 # La SECRET_KEY por defecto de desarrollo es PUBLICA: con ella se pueden
 # falsificar sesiones y tokens CSRF. En produccion es obligatoria y tiene que
 # ser distinta de ese valor por defecto.
