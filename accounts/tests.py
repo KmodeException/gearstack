@@ -9,7 +9,13 @@ from accounts.models import Workspace
 
 User = get_user_model()
 
+# El hasher de produccion (PBKDF2) cuesta casi un segundo por usuario y la
+# suite se va a minutos. Aqui no se prueba el hashing, asi que se usa el
+# hasher rapido que Django recomienda para tests.
+HASHER_RAPIDO = ["django.contrib.auth.hashers.MD5PasswordHasher"]
 
+
+@override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
 class SignUpTests(TestCase):
     def test_signup_creates_user_and_workspace(self):
         response = self.client.post(
@@ -69,6 +75,7 @@ class SignUpTests(TestCase):
         self.assertFalse(User.objects.filter(email="mismatch@example.com").exists())
 
 
+@override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
 class LoginTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(
@@ -99,6 +106,7 @@ class LoginTests(TestCase):
         self.assertFalse(response.wsgi_request.user.is_authenticated)
 
 
+@override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
 class AccessControlTests(TestCase):
     def test_dashboard_requires_login(self):
         response = self.client.get(reverse("inventory:dashboard"))
@@ -106,6 +114,7 @@ class AccessControlTests(TestCase):
         self.assertIn(reverse("accounts:login"), response["Location"])
 
 
+@override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
 class LoginThrottleTests(TestCase):
     """La fuerza bruta contra el login se corta por combinacion (IP, email)."""
 
@@ -182,6 +191,7 @@ class LoginThrottleTests(TestCase):
         self.assertRedirects(response, reverse("inventory:dashboard"))
 
 
+@override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
 class WorkspaceTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(

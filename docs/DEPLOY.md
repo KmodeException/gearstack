@@ -276,6 +276,8 @@ REDIS_URL=redis://127.0.0.1:6379/0      # con la via systemd (Redis en el host)
 | `LOGIN_LOCKOUT_SECONDS` | 900 s | Ventana del bloqueo. |
 | `WEBHOOK_RATE_LIMIT` / `WEBHOOK_RATE_WINDOW` | 60 por 60 s | Inundación del webhook público. |
 | `WEBHOOK_TIMESTAMP_TOLERANCE` | 300 s | **Replay**: una notificación de pago capturada y reenviada más tarde se rechaza aunque la firma siga siendo válida. |
+| `PASSWORD_RESET_IP_LIMIT` | 20 por IP y hora | Inundar de correos de reset desde un solo origen. |
+| `PASSWORD_RESET_EMAIL_LIMIT` | 5 por email y hora | Mandar correos de reset a una misma cuenta sin parar. La respuesta es la misma exista o no la cuenta, así que el límite no sirve para escanear cuentas. |
 
 Todos se pueden ajustar por entorno; los valores por defecto están en
 `.env.production.example`.
@@ -292,6 +294,46 @@ Todos se pueden ajustar por entorno; los valores por defecto están en
 > el log) en vez de dejar sin entrar a nadie: la disponibilidad de la app
 > manda sobre la protección en ese escenario.
 
+### Correo (SMTP)
+
+El correo es lo que hace que GearStack sea usable: sin él, un cliente que
+pierde su clave no puede volver, y el alta de cuenta no avisa de nada. La app
+manda tres correos: **bienvenida**, **reset de contraseña** y **aviso de
+cambio de contraseña**.
+
+En `.env.production`:
+
+```bash
+EMAIL_BACKEND=django.core.mail.backends.smtp.EmailBackend
+EMAIL_HOST=smtp.tu-proveedor.cl
+EMAIL_PORT=587
+EMAIL_USE_TLS=True
+EMAIL_HOST_USER=usuario-del-smtp
+EMAIL_HOST_PASSWORD=clave-del-smtp
+EMAIL_TIMEOUT=10
+DEFAULT_FROM_EMAIL=no-reply@tudominio.cl
+```
+
+> [!WARNING]
+> Con el backend SMTP, **`EMAIL_HOST` es obligatoria**: si falta, la app
+> **no arranca**. Es a propósito: el fallo se descubre el día que un cliente
+> pierde su clave, que es el peor momento posible. Para un despliegue de
+> prueba usa `EMAIL_BACKEND=django.core.mail.backends.console.EmailBackend`
+> (los correos salen por el log) o el backend `locmem`.
+
+El envío **nunca tumba la petición**: si el SMTP falla, la vista sigue y el
+error queda en el log. Perder un correo es malo; perder un alta de cuenta o
+un reset es peor.
+
+El remitente (`DEFAULT_FROM_EMAIL`) debe ser del mismo dominio que
+`SITE_URL`, y ese dominio necesita registros **SPF y DKIM** en el
+proveedor: sin ellos los correos caen en la carpeta de spam y el reset
+parece no funcionar.
+
+El enlace del reset se arma con `SITE_URL` si está definido; si no, con el
+host de la petición (que en producción Django valida contra
+`ALLOWED_HOSTS`, así que no se puede envenenar con la cabecera `Host`).
+
 ### Cosas que debes hacer tú
 
 1. **`ALLOWED_HOSTS`**: pon tu dominio real, sin `*`.
@@ -302,6 +344,9 @@ Todos se pueden ajustar por entorno; los valores por defecto están en
 4. **`SECRET_KEY`**: única por entorno. Rotarla invalida sesiones y CSRF.
 5. **Base de datos**: `gearstack` debe usar `md5` o `scram-sha-256`
    (Postgres 16 por defecto).
+6. **Correo**: revisa que el SPF y el DKIM del dominio estén configurados en
+   el proveedor de SMTP. Sin ellos los correos caen en spam y el reset de
+   contraseña parece no funcionar.
 
 ---
 

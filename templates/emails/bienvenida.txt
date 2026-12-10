@@ -1,0 +1,14 @@
+Hola{% if user.full_name %}, {{ user.full_name }}{% endif %}:
+
+Tu cuenta de GearStack ya está lista. Tu espacio de trabajo es
+{{ user.get_active_workspace.name }}.
+
+Para entrar:
+{{ protocol }}://{{ domain }}{% url 'accounts:login' %}
+
+Empieza cargando tu inventario: los ítems que tienes hoy en una planilla se
+ingresan en minutos y después los puedes buscar, filtrar y exportar.
+
+--
+GearStack
+Inventario simple para equipos que trabajan en terreno.

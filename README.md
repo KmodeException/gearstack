@@ -119,6 +119,10 @@ ni modificar datos de otro tenant (cubierto por tests).
 ## Funcionalidades
 
 - **Registro y login** por email; el `Workspace` personal se crea solo.
+- **Reset de contraseña** por correo: enlace de un solo uso, aviso de cambio
+  de contraseña y correo de bienvenida al crear la cuenta. El envío nunca
+  tumba la petición: si el SMTP falla, la vista sigue y el error queda en el
+  log.
 - **Dashboard** con búsqueda en vivo (HTMX, `delay:300ms`), filtros por
   categoría y estado, sin recargar la página.
 - **CRUD completo** desde modales rápidos (crear, editar, eliminar).
@@ -135,8 +139,9 @@ ni modificar datos de otro tenant (cubierto por tests).
   Pago, los que funcionan desde Chile; también Stripe y Lemon Squeezy).
 - **Límites de peticiones** con contadores compartidos en Redis: 5 intentos
   de login por combinación (IP, email), 30 por IP y 20 por email; 60
-  notificaciones de webhook por minuto. El contador es **uno solo para todos
-  los workers** de gunicorn, así que el límite no se multiplica.
+  notificaciones de webhook por minuto; 20 peticiones de reset de contraseña
+  por IP y 5 por email y hora. El contador es **uno solo para todos los
+  workers** de gunicorn, así que el límite no se multiplica.
 
 ---
 
@@ -178,10 +183,10 @@ minuto y IP, con el contador compartido en Redis.
 uv run python manage.py test
 ```
 
-79 tests cubren registro/login, aislamiento multi-tenant, CRUD, búsqueda,
-límite del plan gratuito, exportación CSV, webhooks de facturación, límites de
-peticiones con caché compartida y los controles de seguridad (CSP, anti-replay,
-CSV injection).
+130 tests cubren registro/login, reset de contraseña y envío de correo,
+aislamiento multi-tenant, CRUD, búsqueda, límite del plan gratuito, exportación
+CSV, webhooks de facturación, límites de peticiones con caché compartida y los
+controles de seguridad (CSP, anti-replay, CSV injection).
 
 ---
 
@@ -238,6 +243,9 @@ Las más críticas:
 | `WEBHOOK_TIMESTAMP_TOLERANCE` | Ventana anti-replay de las notificaciones de pago (300 s). |
 | `LOGIN_FAILURE_LIMIT` | Fallos de login permitidos por combinación (IP, email). |
 | `FREE_PLAN_ITEM_LIMIT` | Límite de ítems del plan gratuito (30). |
+| `EMAIL_BACKEND` / `EMAIL_HOST` | Envío de correo (bienvenida, reset de contraseña, aviso de cambio). Con el backend SMTP, `EMAIL_HOST` es **obligatoria en producción**: sin ella la app no arranca. |
+| `SITE_URL` | Base de los enlaces de los correos. Sin ella se usa el host de la petición. |
+| `PASSWORD_RESET_EMAIL_LIMIT` | Peticiones de reset de contraseña por email y hora (5). |
 
 ---
 

@@ -1,7 +1,14 @@
 """Authentication and registration forms."""
 
 from django import forms
-from django.contrib.auth.forms import AuthenticationForm, UserCreationForm
+from django.contrib.auth.forms import (
+    AuthenticationForm,
+    PasswordResetForm,
+    SetPasswordForm,
+    UserCreationForm,
+)
+
+from gearstack_core.mail import render_subject, send_gearstack_mail, site_base
 
 from .models import User
 
@@ -58,3 +65,58 @@ class LoginForm(AuthenticationForm):
         "invalid_login": "Email o contraseña incorrectos.",
         "inactive": "Esta cuenta está inactiva.",
     }
+
+
+class GearStackPasswordResetForm(PasswordResetForm):
+    """Reset de contrasena con el enlace armado desde SITE_URL.
+
+    Django arma el enlace con el host de la peticion. En produccion ese host
+    lo valida ALLOWED_HOSTS (no se puede envenenar con la cabecera Host),
+    pero SITE_URL deja el enlace apuntando siempre al dominio publico, y no
+    al host interno de la VPS cuando se prueba desde la red del servidor.
+    """
+
+    def save(self, domain_override=None, **kwargs):
+        request = kwargs.get("request")
+        if domain_override is None:
+            domain, protocol = site_base(request)
+            if domain:
+                domain_override = domain
+                kwargs["use_https"] = protocol == "https"
+        return super().save(domain_override=domain_override, **kwargs)
+
+    def send_mail(
+        self,
+        subject_template_name,
+        email_template_name,
+        context,
+        from_email,
+        to_email,
+        html_email_template_name=None,
+    ):
+        """Envia el correo con la capa de GearStack (un solo punto de salida)."""
+        return send_gearstack_mail(
+            subject=render_subject(subject_template_name, context),
+            to=to_email,
+            template=email_template_name,
+            template_html=html_email_template_name,
+            context=context,
+            from_email=from_email,
+        )
+
+
+class GearStackSetPasswordForm(SetPasswordForm):
+    """Nueva contrasena, con los textos en espanol que usa el resto de la app."""
+
+    new_password1 = forms.CharField(
+        label="Nueva contraseña",
+        strip=False,
+        widget=forms.PasswordInput(
+            attrs={"autocomplete": "new-password", "autofocus": True}
+        ),
+    )
+    new_password2 = forms.CharField(
+        label="Repite la contraseña nueva",
+        strip=False,
+        widget=forms.PasswordInput(attrs={"autocomplete": "new-password"}),
+    )
