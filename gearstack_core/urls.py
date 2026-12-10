@@ -34,10 +34,24 @@ def health(request):
     return render(request, "health.html", {"status": "ok"})
 
 
+@login_not_required
+def privacidad(request):
+    """Politica de privacidad (Ley 19.628)."""
+    return render(request, "legal/privacidad.html")
+
+
+@login_not_required
+def terminos(request):
+    """Terminos del servicio."""
+    return render(request, "legal/terminos.html")
+
+
 urlpatterns = [
     path("", home, name="home"),
     path("landing/", landing, name="landing"),
     path("health/", health, name="health"),
+    path("legal/privacidad/", privacidad, name="privacidad"),
+    path("legal/terminos/", terminos, name="terminos"),
     path("accounts/", include("accounts.urls")),
     path("billing/", include("billing.urls")),
     path("inventario/", include("inventory.urls")),

@@ -83,6 +83,12 @@ class SubscriptionStatus(models.Model):
     current_period_end = models.DateTimeField(
         null=True, blank=True, verbose_name="Fin del período"
     )
+    # Fin del periodo pagado que ya se aviso. Guarda el periodo y no la
+    # fecha del aviso: un aviso es por periodo, y con la fecha no se puede
+    # distinguir "ya avise de este periodo" de "avise del anterior".
+    expiry_notified_for = models.DateTimeField(
+        null=True, blank=True, verbose_name="Periodo ya avisado"
+    )
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Creado")
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Actualizado")
 

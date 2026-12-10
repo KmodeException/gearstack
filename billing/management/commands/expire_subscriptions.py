@@ -15,6 +15,7 @@ from django.utils import timezone
 
 from accounts.models import Workspace
 from billing.models import SubscriptionStatus
+from gearstack_core.mail import render_subject, send_gearstack_mail, site_base
 
 
 class Command(BaseCommand):
@@ -49,9 +50,33 @@ class Command(BaseCommand):
                 # El periodo se termino y no hay renovacion: quedo sin pago.
                 subscription.status = SubscriptionStatus.Status.PAST_DUE
                 subscription.save(update_fields=["status", "updated_at"])
+                # Aviso al titular: que el plan se apago es informacion que
+                # necesita, y es la ventana para que renueve. Se manda solo
+                # en la transicion a past_due, asi que no se repite.
+                self._avisar_baja(subscription)
 
             subscription.workspace.plan = Workspace.Plan.FREE
             subscription.workspace.save(update_fields=["plan"])
             bajadas += 1
 
         self.stdout.write(self.style.SUCCESS(f"{bajadas} suscripciones bajadas a free"))
+
+    def _avisar_baja(self, subscription):
+        """Manda el aviso de que el plan se apago."""
+        workspace = subscription.workspace
+        owner = workspace.owner
+        domain, protocol = site_base()
+        send_gearstack_mail(
+            subject=render_subject("emails/subscription_expired_subject.txt"),
+            to=owner.email,
+            template="emails/subscription_expired.txt",
+            template_html="emails/subscription_expired.html",
+            context={
+                "user": owner,
+                "workspace": workspace,
+                "subscription": subscription,
+                "domain": domain,
+                "protocol": protocol,
+                "site_name": "GearStack",
+            },
+        )

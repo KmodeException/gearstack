@@ -14,6 +14,19 @@ from .base import BASE_DIR, INSECURE_DEFAULT_SECRET_KEY, env  # noqa: F401
 
 DEBUG = False
 
+# La activacion manual de Pro es una puerta trasera: sin el, cualquier
+# usuario logueado que haga un POST puede quedarse con Pro sin pagar. En
+# produccion la unica via es el pago confirmado por el webhook, asi que
+# el flag se fuerza a False aunque el entorno lo tenga en True.
+#
+# La excepcion es un despliegue de demostracion, que lo tiene que pedir
+# explicitamente con DEMO_MODE=True: son dos interruptores, no uno, para que
+# un .env de pruebas no se convierta en Pro gratis en produccion.
+DEMO_MODE = env.bool("DEMO_MODE", default=False)
+ALLOW_MANUAL_PRO_ACTIVATION = (
+    env.bool("ALLOW_MANUAL_PRO_ACTIVATION", default=True) if DEMO_MODE else False
+)
+
 # A production deployment must always define its database explicitly.
 if not os.environ.get("DATABASE_URL"):
     raise ImproperlyConfigured("DATABASE_URL must be set in production.")

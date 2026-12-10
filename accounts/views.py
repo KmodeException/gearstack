@@ -14,7 +14,7 @@ from django.contrib.auth.views import (
 )
 from django.urls import reverse_lazy
 from django.utils.http import url_has_allowed_host_and_scheme
-from django.shortcuts import redirect
+from django.shortcuts import redirect, render
 
 from gearstack_core.mail import render_subject, send_gearstack_mail, site_base
 from gearstack_core.throttling import clear, client_ip, hit, is_blocked, make_key
@@ -237,6 +237,20 @@ def signup(request):
         return redirect("inventory:dashboard")
 
     if request.method == "POST":
+        # Cada alta crea un workspace y manda un correo. Sin este tope, el
+        # alta abierta sirve para crear miles de cuentas y para usar el
+        # SMTP propio como relay de spam.
+        email = request.POST.get("email", "").strip().lower()
+        ip_key = make_key("signup-ip", client_ip(request))
+        email_key = make_key("signup-email", email)
+        if (
+            is_blocked(ip_key, settings.SIGNUP_IP_LIMIT)
+            or is_blocked(email_key, settings.SIGNUP_EMAIL_LIMIT)
+        ):
+            return _signup_too_many(request)
+        hit(ip_key, settings.SIGNUP_RATE_WINDOW)
+        hit(email_key, settings.SIGNUP_RATE_WINDOW)
+
         form = SignUpForm(request.POST)
         if form.is_valid():
             user = form.save()
@@ -255,6 +269,19 @@ def signup(request):
 
 
 def render_signup(request, form):
-    from django.shortcuts import render
-
     return render(request, "accounts/signup.html", {"form": form})
+
+
+def _signup_too_many(request):
+    """Responde 429 cuando se superan los limites de altas."""
+    form = SignUpForm(request.POST)
+    form.add_error(
+        None,
+        "Demasiadas cuentas creadas desde esta conexion. Espera un rato antes de intentar de nuevo.",
+    )
+    return render(
+        request,
+        "accounts/signup.html",
+        {"form": form},
+        status=429,
+    )

@@ -402,6 +402,32 @@ significa que la firma no coincide (revisa el secreto); **200** con
 
 ## Operación
 
+### Tareas periódicas (cron)
+
+Dos comandos, ambos diarios. El primero **baja a free** las suscripciones cuyo
+periodo pagado vencio (y avisa al titular por correo); el segundo **avisa**
+antes de que venzan, que es la ventana para renovar.
+
+```bash
+# 06:10 cada dia
+uv run python manage.py expire_subscriptions
+# 06:20 cada dia
+uv run python manage.py notify_expiring_subscriptions --days 7
+```
+
+En Docker Compose, con `docker compose exec app`:
+
+```cron
+10 6 * * * cd /srv/gearstack && docker compose exec -T app python manage.py expire_subscriptions
+20 6 * * * cd /srv/gearstack && docker compose exec -T app python manage.py notify_expiring_subscriptions --days 7
+```
+
+> [!IMPORTANT]
+> Sin el cron, un plan Pro pagado se queda activo para siempre (o se apaga
+> sin avisar). Con `expire_subscriptions` corriendo, el corte es real; con
+> `notify_expiring_subscriptions`, el cliente se entera antes y puede
+> renovar.
+
 ### Logs
 
 ```bash

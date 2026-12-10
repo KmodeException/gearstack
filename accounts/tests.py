@@ -192,6 +192,59 @@ class LoginThrottleTests(TestCase):
 
 
 @override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
+class SignupRateLimitTests(TestCase):
+    """El alta abierta no puede usarse para crear miles de cuentas.
+
+    Cada alta manda un correo: sin tope, el SMTP propio queda como relay
+    de spam y el inventario de workspaces se llena de basura.
+    """
+
+    def setUp(self):
+        cache.clear()
+
+    def _post(self, email, **kwargs):
+        # El alta deja la sesion iniciada: sin cerrar, el siguiente POST
+        # entra como usuario logueado y la vista redirige antes de contar.
+        self.client.logout()
+        return self.client.post(
+            reverse("accounts:signup"),
+            {
+                "email": email,
+                "password1": "ClaveSegura123",
+                "password2": "ClaveSegura123",
+            },
+            **kwargs,
+        )
+
+    @override_settings(SIGNUP_IP_LIMIT=2, SIGNUP_EMAIL_LIMIT=10)
+    def test_se_bloquea_el_alta_repetida_desde_la_misma_ip(self):
+        for i in range(2):
+            self.assertEqual(self._post(f"alta{i}@example.com").status_code, 302)
+        respuesta = self._post("alta3@example.com")
+        self.assertEqual(respuesta.status_code, 429)
+        self.assertContains(respuesta, "Demasiadas cuentas", status_code=429)
+
+    @override_settings(SIGNUP_IP_LIMIT=10, SIGNUP_EMAIL_LIMIT=2)
+    def test_se_bloquea_el_alta_repetida_del_mismo_email(self):
+        self.assertEqual(self._post("mismo@example.com").status_code, 302)
+        # El segundo intento choca con el email duplicado, pero igual cuenta.
+        self.assertEqual(self._post("mismo@example.com").status_code, 200)
+        respuesta = self._post("mismo@example.com")
+        self.assertEqual(respuesta.status_code, 429)
+
+    @override_settings(
+        SIGNUP_IP_LIMIT=10, SIGNUP_EMAIL_LIMIT=10, TRUST_PROXY_HEADERS=True
+    )
+    def test_una_ip_distinta_no_se_bloquea(self):
+        """El limite por IP no castiga a otra persona de la misma empresa."""
+        for i in range(3):
+            respuesta = self._post(
+                f"otro{i}@example.com", headers={"x-forwarded-for": f"10.0.0.{i}"}
+            )
+            self.assertEqual(respuesta.status_code, 302)
+
+
+@override_settings(PASSWORD_HASHERS=HASHER_RAPIDO)
 class WorkspaceTests(TestCase):
     def setUp(self):
         self.user = User.objects.create_user(

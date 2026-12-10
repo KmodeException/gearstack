@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+
+{% block title %}Política de privacidad - GearStack{% endblock %}
+
+{% block content %}
+<main class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-bold tracking-tight text-slate-900">Política de privacidad</h1>
+    <p class="mt-2 text-sm text-slate-500">Última actualización: diciembre de 2026.</p>
+
+    <div class="mt-8 space-y-8 text-sm leading-relaxed text-slate-700">
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Quién es el responsable</h2>
+            <p class="mt-2">
+                GearStack es un software de inventario y control de equipos. El responsable
+                del tratamiento de tus datos personales es <strong>Luis Mansilla</strong>,
+                titular de GearStack.
+            </p>
+            <p class="mt-2">
+                Contacto para ejercicio de derechos:
+                <span class="rounded bg-amber-100 px-1 font-medium text-amber-900">[COMPLETAR: correo de contacto]</span>
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Qué datos tratamos</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                <li><strong>De tu cuenta:</strong> email, nombre o empresa y los espacios de trabajo que crees.</li>
+                <li><strong>Del inventario que registras:</strong> nombre del ítem, categoría, SKU o número de serie, cantidad, estado, a quién está asignado, notas e historial de movimientos (usuario y fecha).</li>
+                <li><strong>De seguridad y uso:</strong> IP de las peticiones, eventos de inicio de sesión y solicitudes de restablecimiento de contraseña. Se usan para los límites de abuso, no para perfiles.</li>
+            </ul>
+            <p class="mt-3">
+                <strong>No</strong> pedimos ni almacenamos datos sensibles: no hay RUT, no hay
+                números de tarjeta, no hay información de salud ni documentos de identidad.
+                El pago lo procesa la pasarela (Flow o Mercado Pago) con sus propios medios;
+                nosotros solo recibimos la referencia del pago.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Para qué y con qué base</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                <li>Prestar el servicio que contrataste (gestionar tu inventario): ejecución del contrato.</li>
+                <li>Mantener la seguridad y los límites de peticiones: interés legítimo en proteger el servicio y a sus usuarios.</li>
+                <li>Cobrar y emitir los documentos tributarios: ejecución del contrato y obligaciones legales.</li>
+                <li>Enviarte avisos del servicio (bienvenida, restablecimiento de contraseña, avisos de tu plan): ejecución del contrato.</li>
+            </ul>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Con quién y dónde</h2>
+            <p class="mt-2">
+                Usamos proveedores de infraestructura (hosting, base de datos y envío de
+                correo), que tratan datos por cuenta nuestra conforme a contrato, y la
+                pasarela de pago, que recibe solo los datos necesarios para cobrar.
+            </p>
+            <p class="mt-2">
+                No vendemos ni cedemos tus datos. Los servidores están en
+                <span class="rounded bg-amber-100 px-1 font-medium text-amber-900">[COMPLETAR: ubicación del servidor]</span>.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Cuánto tiempo los guardamos</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                <li>Los datos de tu cuenta e inventario: mientras la cuenta esté activa.</li>
+                <li>Los registros de seguridad: <span class="rounded bg-amber-100 px-1 font-medium text-amber-900">[COMPLETAR: plazo]</span> meses.</li>
+                <li>Los datos de facturación: los plazos que exige la ley tributaria.</li>
+            </ul>
+            <p class="mt-2">
+                Si solicitas el cierre de tu cuenta, eliminamos tus datos salvo los que
+                debamos conservar por obligación legal.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Tus derechos</h2>
+            <p class="mt-2">
+                Puedes pedir acceso, rectificación, supresión u oposición al tratamiento,
+                y revocar tu consentimiento. Responde dentro de los plazos que fija la ley.
+                Escríbenos al correo de contacto indicado más arriba.
+            </p>
+            <p class="mt-2">
+                Desde el 15 de octubre de 2027 existe la <strong>Agencia de Protección de
+                Datos Personales</strong> (Ley 21.719), que supervisa el tratamiento de
+                datos personales en Chile.
+            </p>
+            <p class="mt-2">
+                Hoy las reclamaciones se presentan ante el titular del tratamiento (es
+                decir, ante nosotros) y, en su defecto, ante el órgano competente:
+                <span class="rounded bg-amber-100 px-1 font-medium text-amber-900">[COMPLETAR: órgano competente y datos de contacto]</span>
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Seguridad</h2>
+            <p class="mt-2">
+                Cifrado en tránsito, contraseñas cifradas con PBKDF2, control de acceso por
+                espacio de trabajo, límites de peticiones, cabeceras de seguridad (CSP,
+                HSTS) y copias de seguridad de la base de datos. GearStack se publica con
+                licencia AGPL: el código fuente está disponible y cualquiera puede auditar
+                lo que hace con tus datos.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Cambios</h2>
+            <p class="mt-2">
+                Si cambiamos esta política de forma relevante, te lo avisamos por correo y
+                publicamos la versión nueva en esta misma página.
+            </p>
+        </section>
+    </div>
+</main>
+{% endblock %}

@@ -1,0 +1,14 @@
+Hola{% if user.full_name %}, {{ user.full_name }}{% endif %}:
+
+Tu plan Pro de GearStack (espacio "{{ workspace.name }}") se vence el {{ subscription.current_period_end|date:"d/m/Y" }}.
+
+Para no perder el acceso sin límite de ítems, renuévalo antes de esa fecha:
+
+{{ protocol }}://{{ domain }}{% url 'billing:upgrade' %}
+
+Si no renuevas, tu espacio vuelve al plan gratuito y se queda con 30 ítems.
+Tus datos no se borran: siguen ahí cuando vuelvas.
+
+--
+GearStack
+Inventario simple para equipos que trabajan en terreno.

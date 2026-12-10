@@ -1,0 +1,102 @@
+{% extends "base.html" %}
+
+{% block title %}Términos del servicio - GearStack{% endblock %}
+
+{% block content %}
+<main class="mx-auto max-w-3xl px-4 py-12 sm:px-6">
+    <h1 class="text-3xl font-bold tracking-tight text-slate-900">Términos del servicio</h1>
+    <p class="mt-2 text-sm text-slate-500">Última actualización: diciembre de 2026.</p>
+
+    <div class="mt-8 space-y-8 text-sm leading-relaxed text-slate-700">
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Qué es GearStack</h2>
+            <p class="mt-2">
+                GearStack es una aplicación web para llevar el inventario y el control de
+                equipos de un negocio. El titular del servicio es
+                <strong>Luis Mansilla</strong>. Contacto:
+                <span class="rounded bg-amber-100 px-1 font-medium text-amber-900">[COMPLETAR: correo de contacto]</span>
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Planes y pagos</h2>
+            <ul class="mt-2 list-disc space-y-1 pl-5">
+                <li><strong>Plan gratuito:</strong> hasta 30 ítems por espacio de trabajo, sin costo.</li>
+                <li><strong>Plan Pro:</strong> ítems ilimitados y soporte prioritario.</li>
+            </ul>
+            <p class="mt-3">
+                El cobro del plan Pro es <strong>por un período de 30 días</strong> y la
+                renovación la decides tú: no hay cargo automático ni cobro recurrente
+                silencioso. Antes de que tu período termine te avisamos por correo para
+                que renueves; si no lo haces, tu espacio vuelve al plan gratuito y
+                <strong>tus datos no se borran</strong>.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Tu cuenta</h2>
+            <p class="mt-2">
+                Eres responsable de tu contraseña y de lo que se haga con tu cuenta.
+                Cierra sesión en equipos compartidos y avísanos si crees que alguien más
+                entró. Podemos suspender cuentas que se usen para enviar spam, atacar el
+                servicio o vulnerar la ley.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Tus datos</h2>
+            <p class="mt-2">
+                Tú eres el titular de los datos que registras en tu inventario. Nosotros
+                los tratamos solo para prestarte el servicio, como se explica en la
+                <a href="{% url 'privacidad' %}" class="font-medium text-brand-600 underline">política de privacidad</a>.
+                Puedes exportar tu inventario en CSV cuando quieras.
+            </p>
+            <p class="mt-2">
+                Si instalas GearStack en tu propio servidor (la versión autoalojada), eres
+                tú el único responsable del tratamiento de esos datos: nosotros entregamos
+                software, no operamos tus datos.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Licencia y código fuente</h2>
+            <p class="mt-2">
+                GearStack se distribuye bajo la <strong>GNU AGPL v3</strong>. Puedes usarlo,
+                estudiarlo, modificarlo y redistribuirlo. Si lo usas offering un servicio
+                por red, la AGPL exige que ofrezcas a tus usuarios el código fuente de tu
+                versión modificada: en ese caso, el enlace al código fuente que aparece
+                en el pie de la aplicación es el que debes mantener.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Disponibilidad y garantía</h2>
+            <p class="mt-2">
+                El software se entrega "tal cual", sin garantía de disponibilidad
+                ininterrumpida ni de aptitud para un fin determinado. Hacemos lo posible
+                por que el servicio esté disponible y por recuperar los datos ante una
+                falla, pero no respondemos por lucro cesante ni por daños indirectos.
+            </p>
+            <p class="mt-2">
+                Nuestra responsabilidad total queda limitada a lo que pagaste por el
+                servicio en los 12 meses anteriores al hecho que originó la reclamación.
+            </p>
+        </section>
+
+        <section>
+            <h2 class="text-lg font-semibold text-slate-900">Cierre y cambios</h2>
+            <p class="mt-2">
+                Puedes cerrar tu cuenta cuando quieras; con eso se elimina el acceso. Si
+                cerramos una cuenta, te avisamos antes y te damos un plazo para exportar
+                tus datos. Podemos cambiar estos términos: los cambios relevantes se
+                avisan por correo con 30 días de anticipación.
+            </p>
+            <p class="mt-2">
+                Estos términos se rigen por la ley chilena. Si alguna parte no fuera
+                válida, el resto sigue vigente.
+            </p>
+        </section>
+    </div>
+</main>
+{% endblock %}

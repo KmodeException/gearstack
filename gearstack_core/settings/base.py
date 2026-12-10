@@ -143,6 +143,13 @@ LOGIN_LOCKOUT_SECONDS = env.int("LOGIN_LOCKOUT_SECONDS", default=900)
 PASSWORD_RESET_IP_LIMIT = env.int("PASSWORD_RESET_IP_LIMIT", default=20)
 PASSWORD_RESET_EMAIL_LIMIT = env.int("PASSWORD_RESET_EMAIL_LIMIT", default=5)
 PASSWORD_RESET_RATE_WINDOW = env.int("PASSWORD_RESET_RATE_WINDOW", default=3600)
+# Altas de cuenta por IP y por email en una ventana de una hora. Cada alta
+# crea un workspace y manda un correo: sin este tope, el alta abierta
+# sirve para crear miles de cuentas y para usar el SMTP propio como
+# relay de spam.
+SIGNUP_IP_LIMIT = env.int("SIGNUP_IP_LIMIT", default=10)
+SIGNUP_EMAIL_LIMIT = env.int("SIGNUP_EMAIL_LIMIT", default=3)
+SIGNUP_RATE_WINDOW = env.int("SIGNUP_RATE_WINDOW", default=3600)
 # Notificaciones de webhook aceptadas por IP en una ventana de 60 s.
 WEBHOOK_RATE_LIMIT = env.int("WEBHOOK_RATE_LIMIT", default=60)
 WEBHOOK_RATE_WINDOW = env.int("WEBHOOK_RATE_WINDOW", default=60)

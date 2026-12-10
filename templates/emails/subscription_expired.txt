@@ -1,0 +1,13 @@
+Hola{% if user.full_name %}, {{ user.full_name }}{% endif %}:
+
+Tu plan Pro de GearStack (espacio "{{ workspace.name }}") venció el {{ subscription.current_period_end|date:"d/m/Y" }} y tu espacio pasó al plan gratuito.
+
+Volver a Pro toma un minuto:
+
+{{ protocol }}://{{ domain }}{% url 'billing:upgrade' %}
+
+Tus datos siguen ahí: no se borró nada. El plan gratuito mantiene 30 ítems.
+
+--
+GearStack
+Inventario simple para equipos que trabajan en terreno.

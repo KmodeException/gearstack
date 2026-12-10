@@ -1,0 +1,13 @@
+{% extends "emails/base.html" %}
+
+{% block title %}Tu plan Pro está por vencer{% endblock %}
+
+{% block content %}
+<p style="margin:0 0 16px;">Hola{% if user.full_name %}, {{ user.full_name }}{% endif %}:</p>
+<p style="margin:0 0 16px;">Tu plan Pro de GearStack (espacio <strong>{{ workspace.name }}</strong>) se vence el <strong>{{ subscription.current_period_end|date:"d/m/Y" }}</strong>.</p>
+<p style="margin:0 0 24px;">
+    <a href="{{ protocol }}://{{ domain }}{% url 'billing:upgrade' %}"
+       style="display:inline-block;background-color:#4f46e5;color:#ffffff;text-decoration:none;font-weight:600;padding:12px 22px;border-radius:8px;">Renovar mi plan</a>
+</p>
+<p style="margin:0;font-size:13px;color:#475569;">Si no renuevas, tu espacio vuelve al plan gratuito y se queda con 30 ítems. Tus datos no se borran: siguen ahí cuando vuelvas.</p>
+{% endblock %}
