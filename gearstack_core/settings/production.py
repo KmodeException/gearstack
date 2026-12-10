@@ -4,6 +4,7 @@ Assumes the process runs behind a TLS-terminating reverse proxy (nginx) and is
 started by gunicorn. Every value that differs from development is explicit.
 """
 
+import logging
 import os
 
 from django.core.exceptions import ImproperlyConfigured
@@ -93,12 +94,35 @@ STORAGES = {
 EMAIL_BACKEND = env(
     "EMAIL_BACKEND", default="django.core.mail.backends.smtp.EmailBackend"
 )
-EMAIL_HOST = env("EMAIL_HOST", default="localhost")
+EMAIL_HOST = env("EMAIL_HOST", default="")
 EMAIL_PORT = env.int("EMAIL_PORT", default=587)
 EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@gearstack.app")
 SERVER_EMAIL = DEFAULT_FROM_EMAIL
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
+
+# Sin SMTP configurado el reset de contrasena no llega a nadie y el alta de
+# cuenta no avisa nada. Es mejor fallar al arrancar que descubrirlo el dia
+# que un cliente pierde su clave y no puede recuperarla.
+_es_smtp = EMAIL_BACKEND.endswith("smtp.EmailBackend")
+if _es_smtp and not EMAIL_HOST:
+    raise ImproperlyConfigured(
+        "EMAIL_HOST must be set in production when EMAIL_BACKEND is the SMTP "
+        "backend: without it no email is delivered, so the password reset "
+        "would silently do nothing."
+    )
+if not _es_smtp:
+    logging.getLogger(__name__).warning(
+        "EMAIL_BACKEND no es SMTP (%s): los correos salen por consola y no "
+        "llegan a los usuarios.",
+        EMAIL_BACKEND,
+    )
+if _es_smtp and not EMAIL_HOST_USER:
+    logging.getLogger(__name__).warning(
+        "EMAIL_HOST_USER esta vacio: el SMTP no pide autenticacion. Si el "
+        "servidor la exige, el envio de correo fallara."
+    )
 
 LOGGING["loggers"]["django"]["level"] = env("DJANGO_LOG_LEVEL", default="INFO")

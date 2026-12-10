@@ -137,6 +137,12 @@ LOGIN_IP_FAILURE_LIMIT = env.int("LOGIN_IP_FAILURE_LIMIT", default=30)
 LOGIN_EMAIL_FAILURE_LIMIT = env.int("LOGIN_EMAIL_FAILURE_LIMIT", default=20)
 # Ventana de bloqueo, en segundos.
 LOGIN_LOCKOUT_SECONDS = env.int("LOGIN_LOCKOUT_SECONDS", default=900)
+# Peticiones de reset de contrasena permitidas por IP y por email en una
+# ventana de una hora. Sin esto, el formulario sirve para inundar de
+# correos a una victima y para medir que cuentas existen.
+PASSWORD_RESET_IP_LIMIT = env.int("PASSWORD_RESET_IP_LIMIT", default=20)
+PASSWORD_RESET_EMAIL_LIMIT = env.int("PASSWORD_RESET_EMAIL_LIMIT", default=5)
+PASSWORD_RESET_RATE_WINDOW = env.int("PASSWORD_RESET_RATE_WINDOW", default=3600)
 # Notificaciones de webhook aceptadas por IP en una ventana de 60 s.
 WEBHOOK_RATE_LIMIT = env.int("WEBHOOK_RATE_LIMIT", default=60)
 WEBHOOK_RATE_WINDOW = env.int("WEBHOOK_RATE_WINDOW", default=60)
@@ -222,6 +228,23 @@ ALLOW_MANUAL_PRO_ACTIVATION = env.bool("ALLOW_MANUAL_PRO_ACTIVATION", default=Fa
 BILLING_PRO_PRICE_LABEL = os.environ.get(
     "BILLING_PRO_PRICE_LABEL", "$9.990 CLP/mes"
 )
+# Precio del plan Pro en la moneda de la pasarela (CLP, sin decimales).
+# Es el monto que se manda a Flow o a Mercado Pago al abrir el checkout.
+BILLING_PRO_PRICE_AMOUNT = env.int("BILLING_PRO_PRICE_AMOUNT", default=9990)
+# Moneda del checkout.
+BILLING_CURRENCY = env("BILLING_CURRENCY", default="CLP")
+# A donde vuelve el usuario despues de pagar. Vacio = la pantalla de upgrade.
+BILLING_SUCCESS_URL = env("BILLING_SUCCESS_URL", default="")
+# Limite de apertura de checkouts por espacio de trabajo: cada apertura
+# llama a la pasarela, asi que sin tope un usuario puede llenarla de pedidos.
+CHECKOUT_RATE_LIMIT = env.int("CHECKOUT_RATE_LIMIT", default=5)
+CHECKOUT_RATE_WINDOW = env.int("CHECKOUT_RATE_WINDOW", default=3600)
+# Dias que vale el plan cuando el proveedor no informa el fin del periodo.
+BILLING_PRO_PERIOD_DAYS = env.int("BILLING_PRO_PERIOD_DAYS", default=30)
+# Base del sitio para las urls absolutas (webhook y retorno del pago).
+# Con ALLOWED_HOSTS='*' la cabecera Host la manda el cliente: sin esto la
+# url de notificacion podria ir a un host ajeno.
+SITE_URL = env("SITE_URL", default="")
 
 # Enlace al codigo fuente. La AGPL (seccion 13) pide que quien use la
 # aplicacion via red pueda obtener el codigo fuente; como el repo es publico
@@ -242,6 +265,11 @@ EMAIL_USE_TLS = env.bool("EMAIL_USE_TLS", default=True)
 EMAIL_HOST_USER = env("EMAIL_HOST_USER", default="")
 EMAIL_HOST_PASSWORD = env("EMAIL_HOST_PASSWORD", default="")
 DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="no-reply@gearstack.app")
+# Correos que salen desde la app (los errores del servidor aparte).
+SERVER_EMAIL = DEFAULT_FROM_EMAIL
+# Segundos que se espera al SMTP antes de rendirse: un SMTP colgado no
+# puede dejar la peticion esperando para siempre.
+EMAIL_TIMEOUT = env.int("EMAIL_TIMEOUT", default=10)
 
 # --------------------------------------------------------------------------
 # Cache

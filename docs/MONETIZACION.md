@@ -89,6 +89,24 @@ formato común.
 | `stripe` | `Stripe-Signature: t=..,v1=..` | Mantenido |
 | `lemonsqueezy` | HMAC-SHA256 hex del cuerpo (`X-Signature`) | Mantenido |
 
+### Estado del checkout
+
+La app abre el checkout **en el servidor**: llama a la pasarela, manda su
+propia referencia de comercio y guarda el checkout. El webhook resuelve el
+pago por esa referencia, asi que el plan se activa aunque el pagador use un
+email distinto al de su cuenta.
+
+| Proveedor | Como se abre el checkout | Recurrencia |
+|---|---|---|
+| `mercadopago` | `POST /checkout/preferences` (link de pago) | **Pendiente**: requiere `preapproval` + plan de suscripción |
+| `flow` | `POST /payment/create` (link de pago) | **Pendiente**: requiere un plan de suscripción en el panel de Flow y registrar la tarjeta del cliente |
+
+Mientras tanto, el plan Pro se activa por un pago y vale el ciclo del plan
+(`BILLING_PRO_PERIOD_DAYS`, 30 días por defecto). El webhook ya sabe leer
+los eventos de suscripción de ambos proveedores, de modo que la parte
+repetitiva está lista: lo que falta es el alta del plan recurrente en el
+panel de cada proveedor.
+
 ### Notas de seguridad del webhook
 
 - **Falla cerrado**: si `BILLING_WEBHOOK_SECRET` está vacío, toda
@@ -129,6 +147,10 @@ formato común.
 | `BILLING_PRO_PRICE_LABEL` | Texto del precio mostrado en la web. |
 | `FREE_PLAN_ITEM_LIMIT` | Ítems permitidos en el plan gratuito. |
 | `ALLOW_MANUAL_PRO_ACTIVATION` | Solo para demostraciones. **`False` en producción**: activa un botón que marca el workspace como Pro sin pago. Con el flag apagado el endpoint responde **404**. |
+| `BILLING_PRO_PRICE_AMOUNT` | Monto que se cobra, en la moneda de la pasarela (9990). Si el proveedor informa otro monto, el plan **no** se activa. |
+| `BILLING_PRO_PERIOD_DAYS` | Días que vale el plan cuando el proveedor no informa el fin del período (30). |
+| `CHECKOUT_RATE_LIMIT` / `CHECKOUT_RATE_WINDOW` | Checkouts abiertos por espacio de trabajo y ventana en segundos (5 por hora). |
+| `SITE_URL` | Base del sitio para el webhook y el retorno del pago. Sin esto, esas URLs se arman con la cabecera `Host`, que manda el cliente. |
 
 La guía completa de despliegue (variables, TLS, backups y verificación) está en
 [`docs/DEPLOY.md`](DEPLOY.md).

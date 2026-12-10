@@ -76,6 +76,8 @@ class ProductionSettingsTests(SimpleTestCase):
         "DATABASE_URL": "sqlite:///:memory:",
         "ALLOWED_HOSTS": "ejemplo.cl",
         "REDIS_URL": "redis://cache:6379/0",
+        # Sin SMTP no hay reset de contrasena ni aviso de alta de cuenta.
+        "EMAIL_HOST": "smtp.ejemplo.cl",
     }
     # Entorno valido para restaurar el modulo al final de cada prueba.
     SAFE_ENV = {**BASE_ENV, "DJANGO_SECRET_KEY": "clave-de-referencia-para-los-tests"}
@@ -123,3 +125,28 @@ class ProductionSettingsTests(SimpleTestCase):
         with self.assertRaises(ImproperlyConfigured) as contexto:
             self._reload_production(environ)
         self.assertIn("REDIS_URL", str(contexto.exception))
+
+    def test_email_host_is_required(self):
+        """Sin SMTP el reset de contrasena no llega a nadie.
+
+        Es mejor que la app no arranque a que arranque sin correo: el fallo
+        se descubre tarde, el dia que un cliente pierde su clave.
+        """
+        environ = {
+            **self.BASE_ENV,
+            "DJANGO_SECRET_KEY": "clave-aleatoria-de-prueba-1234",
+        }
+        environ.pop("EMAIL_HOST")
+        with self.assertRaises(ImproperlyConfigured) as contexto:
+            self._reload_production(environ)
+        self.assertIn("EMAIL_HOST", str(contexto.exception))
+
+    def test_a_non_smtp_backend_does_not_require_a_host(self):
+        """Un despliegue de prueba con el backend de consola debe arrancar."""
+        environ = {
+            **self.BASE_ENV,
+            "DJANGO_SECRET_KEY": "clave-aleatoria-de-prueba-1234",
+            "EMAIL_BACKEND": "django.core.mail.backends.console.EmailBackend",
+        }
+        environ.pop("EMAIL_HOST")
+        self._reload_production(environ)

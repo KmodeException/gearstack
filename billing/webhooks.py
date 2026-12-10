@@ -4,7 +4,8 @@ Each payment gateway signs or authenticates its notifications differently, so
 this module keeps one adapter per provider and normalises the result to a
 common shape:
 
-    {"event": str, "email": str, "external_id": str, "period_end": datetime}
+    {"event": str, "email": str, "external_id": str, "reference": str,
+     "period_end": datetime}
 
 Providers supported
 -------------------
@@ -31,18 +32,19 @@ import time
 import urllib.error
 import urllib.parse
 import urllib.request
-from datetime import datetime, timezone as dt_timezone
+from datetime import datetime, timedelta, timezone as dt_timezone
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.http import HttpResponse, JsonResponse
+from django.utils import timezone as django_timezone
 from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from accounts.models import Workspace
 from gearstack_core.throttling import client_ip, hit, make_key
 
-from .models import SubscriptionStatus
+from .models import CheckoutSession, SubscriptionStatus
 
 logger = logging.getLogger(__name__)
 
@@ -58,6 +60,11 @@ ACTIVATION_EVENTS = {
     "subscription_authorized_payment",
     "payment.status_changed.approved",
     "subscription.activated",
+    # Flow y Mercado Pago, con el estado leido de la API del proveedor.
+    "subscription.paid",
+    "subscription.authorized",
+    "payment.paid",
+    "payment.succeeded",
 }
 
 # Events that mean "the customer stopped paying".
@@ -71,6 +78,60 @@ CANCELLATION_EVENTS = {
     "subscription_canceled",
     "subscription.deactivated",
     "payment.status_changed.rejected",
+    # Flow y Mercado Pago, con el estado leido de la API del proveedor.
+    "subscription.cancelled",
+    "subscription.expired",
+    "subscription.rejected",
+    "subscription.refunded",
+    "payment.rejected",
+    "payment.failed",
+    "payment.reversed",
+}
+
+# Events that mean "the payment is still in the air". No cambian el plan:
+# el proveedor sigue esperando (o el banco todavia no confirma).
+PENDING_EVENTS = {
+    "subscription.pending",
+    "payment.pending",
+    "payment.in_process",
+}
+
+# -----------------------------------------------------------------------
+# Estados que devuelve cada proveedor
+# -----------------------------------------------------------------------
+# Flow: GET /payment/getStatus -> PaymentStatus. El campo 'status' es un
+# ENTERO (ver developers.flow.cl/api): 1 pendiente, 2 pagado, 3 rechazado,
+# 4 cancelado. GET /subscription/get -> Subscription, donde 'status' es
+# 1 activa / 0 inactiva.
+FLOW_PAYMENT_STATUS = {
+    1: "subscription.pending",
+    2: "subscription.paid",
+    3: "subscription.rejected",
+    4: "subscription.cancelled",
+}
+FLOW_SUBSCRIPTION_STATUS = {
+    0: "subscription.cancelled",
+    1: "subscription.paid",
+}
+
+# Mercado Pago: estado del pago (GET /v1/payments/{id}) y de la
+# suscripcion (GET /preapproval/{id}).
+MP_PAYMENT_STATUS = {
+    "approved": "payment.approved",
+    "authorized": "payment.pending",
+    "in_process": "payment.pending",
+    "pending_review": "payment.pending",
+    "rejected": "payment.rejected",
+    "cancelled": "payment.cancelled",
+    "charged_back": "payment.reversed",
+    "refunded": "payment.reversed",
+}
+MP_SUBSCRIPTION_STATUS = {
+    "authorized": "subscription.activated",
+    "pending": "subscription.pending",
+    "paused": "subscription.paused",
+    "cancelled": "subscription.cancelled",
+    "expired": "subscription.expired",
 }
 
 
@@ -224,8 +285,11 @@ def _extract_email(data: dict) -> str:
     meta = data.get("meta") or {}
     custom_data = meta.get("custom_data") or {}
     inner = (data.get("data") or {}).get("attributes") or {}
-    payer = data.get("payer") or {}
-    customer = data.get("customer") or {}
+    payer = data.get("payer")
+    customer = data.get("customer")
+    # 'payer' puede venir como objeto o como el email en texto.
+    payer_email = payer.get("email") if isinstance(payer, dict) else payer
+    customer_email = customer.get("email") if isinstance(customer, dict) else customer
 
     email = _first(
         attributes.get("user_email"),
@@ -233,8 +297,8 @@ def _extract_email(data: dict) -> str:
         custom_data.get("email"),
         meta.get("user_email"),
         inner.get("email"),
-        payer.get("email"),
-        customer.get("email"),
+        payer_email,
+        customer_email,
         data.get("email"),
         data.get("payer_email"),
     )
@@ -260,22 +324,69 @@ def _extract_period_end(data: dict):
         attributes.get("current_period_end"),
         attributes.get("ends_at"),
         attributes.get("renews_at"),
+        data.get("next_payment_date"),
+        data.get("period_end"),
     )
     if not raw:
         return None
+    text = str(raw).strip()
     try:
-        return datetime.fromtimestamp(int(raw), tz=dt_timezone.utc)
-    except (TypeError, ValueError, OSError):
+        value = int(text)
+    except ValueError:
+        # Mercado Pago manda fechas ISO en algunos campos.
+        return _parse_iso_datetime(text)
+    # Mercado Pago manda milisegundos en algunos campos.
+    if value > 100_000_000_000:
+        value //= 1000
+    try:
+        return datetime.fromtimestamp(value, tz=dt_timezone.utc)
+    except (OSError, OverflowError, ValueError):
         return None
 
 
+def _parse_iso_datetime(text: str):
+    """Fecha ISO (con o sin zona horaria) convertida a datetime."""
+    try:
+        parsed = datetime.fromisoformat(text.replace("Z", "+00:00"))
+    except ValueError:
+        return None
+    if parsed.tzinfo is None:
+        return django_timezone.make_aware(parsed)
+    return parsed
+
+
+def _extract_reference(data: dict) -> str:
+    """Referencia del comercio que viaja dentro del payload."""
+    attributes = data.get("attributes") or {}
+    meta = data.get("meta") or {}
+    custom_data = meta.get("custom_data") or {}
+    inner = (data.get("data") or {}).get("attributes") or {}
+    return str(
+        _first(
+            attributes.get("reference"),
+            custom_data.get("reference"),
+            inner.get("reference"),
+            data.get("external_reference"),
+            data.get("commerceOrder"),
+        )
+        or ""
+    )
+
+
 def _event_name(data: dict) -> str:
+    """Nombre del evento dentro de una notificacion.
+
+    El 'action' va antes que el 'type' porque en Mercado Pago el 'type' es
+    el TOPICO (payment, subscription, ...) y el 'action' es lo que paso de
+    verdad (payment.approved, payment.rejected, ...). Sin esa distincion
+    un pago rechazado activaba el plan igual que uno aprobado.
+    """
     meta = data.get("meta") or {}
     return str(
         _first(
             meta.get("event_name"),
-            data.get("type"),
             data.get("action"),
+            data.get("type"),
             data.get("event"),
         )
     ).strip().lower()
@@ -329,46 +440,228 @@ def _mercadopago_get_payment(payment_id: str) -> dict:
         raise ProviderMisconfigured(f"mercadopago payment lookup failed: {exc}") from exc
 
 
+def _mercadopago_get_authorized_payment(payment_id: str) -> dict:
+    """Cobro recurrente de una suscripcion (GET /authorized_payments/{id})."""
+    access_token = getattr(settings, "BILLING_MP_ACCESS_TOKEN", "")
+    if not access_token:
+        raise ProviderMisconfigured("BILLING_MP_ACCESS_TOKEN not configured")
+
+    url = f"https://api.mercadopago.com/authorized_payments/{urllib.parse.quote(payment_id)}"
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise ProviderMisconfigured(f"mercadopago authorized payment lookup failed: {exc}") from exc
+
+
+def _mercadopago_get_subscription(subscription_id: str) -> dict:
+    """Estado de una suscripcion de Mercado Pago (GET /preapproval/{id})."""
+    access_token = getattr(settings, "BILLING_MP_ACCESS_TOKEN", "")
+    if not access_token:
+        raise ProviderMisconfigured("BILLING_MP_ACCESS_TOKEN not configured")
+
+    url = f"https://api.mercadopago.com/preapproval/{urllib.parse.quote(subscription_id)}"
+    request = urllib.request.Request(
+        url,
+        headers={
+            "Authorization": f"Bearer {access_token}",
+            "Accept": "application/json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=15) as response:
+            return json.loads(response.read().decode("utf-8"))
+    except (urllib.error.URLError, OSError, ValueError) as exc:
+        raise ProviderMisconfigured(f"mercadopago subscription lookup failed: {exc}") from exc
+
+
 # ---------------------------------------------------------------------------
 # Provider adapters
 # ---------------------------------------------------------------------------
 def _normalize_flow(form: dict) -> dict:
+    """Normaliza la notificacion de Flow.
+
+    Flow NO firma el webhook: manda un POST form-urlencoded con un 'token' y
+    la verdad hay que pedirla a la API. GET /payment/getStatus devuelve el
+    objeto PaymentStatus, donde:
+      * 'status' es un ENTERO (1 pendiente, 2 pagado, 3 rechazado, 4 cancelado)
+      * 'payer' es el email del pagador como STRING (no como objeto)
+      * 'commerceOrder' es la orden del comercio: nuestra referencia
+
+    Ver developers.flow.cl/api -> GET /payment/getStatus (PaymentStatus).
+    """
     token = form.get("token", "")
     status = _flow_get_status(token)
     return {
-        "event": f"subscription.{status.get('status', 'unknown')}",
-        "email": _first(
-            (status.get("payer") or {}).get("email"),
-            status.get("subject"),
-            status.get("email"),
+        "event": _flow_event(status),
+        "email": _flow_email(status),
+        "external_id": token,
+        "amount": _as_amount(status.get("amount")),
+        "reference": str(
+            _first(
+                status.get("commerceOrder"),
+                status.get("external_subscription_id"),
+            )
+            or ""
         ),
-        "external_id": _first(status.get("token"), token),
-        "period_end": None,
+        "period_end": _flow_period_end(status),
     }
 
 
-def _normalize_mercadopago(data: dict, headers) -> dict:
-    event = _event_name(data)
-    inner = data.get("data") or {}
-    payment_id = str(inner.get("id") or "")
+def _as_int(value) -> int:
+    """Entero del estado que devuelve el proveedor (-1 si no se puede leer)."""
+    try:
+        return int(str(value).strip())
+    except (TypeError, ValueError):
+        return -1
 
-    email = _extract_email(data)
-    if not email and payment_id:
-        payment = _mercadopago_get_payment(payment_id)
-        email = _first(
-            (payment.get("payer") or {}).get("email"),
-            payment.get("email"),
-        )
-        external_id = _first(payment.get("id"), payment_id)
+
+def _as_amount(value) -> int:
+    """Monto cobrado (0 si el proveedor no lo informa)."""
+    try:
+        return max(0, int(float(str(value).strip())))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _flow_event(status: dict) -> str:
+    """Traduce el estado de la API de Flow a un evento interno."""
+    value = _as_int(status.get("status"))
+    if "subscriptionId" in status or "planId" in status:
+        # Subscription: 1 activa, 0 inactiva.
+        return FLOW_SUBSCRIPTION_STATUS.get(value, "subscription.pending")
+    return FLOW_PAYMENT_STATUS.get(value, "subscription.pending")
+
+
+def _flow_email(status: dict) -> str:
+    """Flow manda 'payer' como el email del pagador (string, no objeto)."""
+    payer = status.get("payer")
+    if isinstance(payer, dict):
+        email = payer.get("email")
     else:
-        external_id = _first(payment_id, _extract_external_id(data))
+        email = payer
+    return str(email or "").strip().lower()
+
+
+def _flow_period_end(status: dict):
+    """Fin del periodo pagado, con el formato de Flow (yyyy-mm-dd hh:mm:ss)."""
+    raw = _first(
+        status.get("period_end"),
+        status.get("subscription_end"),
+        status.get("next_invoice_date"),
+    )
+    if not raw:
+        return None
+    text = str(raw).strip().replace("T", " ")
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            naive = datetime.strptime(text, fmt)
+        except ValueError:
+            continue
+        return django_timezone.make_aware(naive)
+    return None
+
+
+def _normalize_mercadopago(data: dict, headers, data_id: str = "") -> dict:
+    """Normaliza la notificacion de Mercado Pago.
+
+    La notificacion solo trae el topico ('type') y el evento ('action'); el
+    resultado real del pago esta en la API, asi que se consulta ahi. La API
+    es ademas la unica fuente de la referencia del comercio
+    ('external_reference'), que es lo que permite saber a que workspace
+    pertenece el pago.
+    """
+    inner = data.get("data") or {}
+    body_id = str(inner.get("id") or "")
+    # La firma de Mercado Pago cubre el 'id' del manifiesto, que llega en el
+    # query string. El 'data.id' del CUERPO no va firmado: si se usara el,
+    # un atacante que capture una notificacion podria apuntar la consulta a
+    # otro pago y que el plan se activara por ese.
+    if body_id and data_id and body_id != data_id:
+        raise SignatureError("data.id no coincide con el id firmado")
+    resource_id = data_id or body_id
+    topic = str(data.get("type") or "").strip().lower()
+
+    resource, status_map = _mercadopago_resource(topic, resource_id)
+    state = _mp_state(resource)
+    event = status_map.get(state, "")
+    if not event:
+        # Estado desconocido: NUNCA se activa por el nombre del evento, porque
+        # el 'action' del cuerpo no va firmado. Se trata como pendiente.
+        event = "payment.pending"
+
+    payer = resource.get("payer") or {}
+    nested = resource.get("payment") or {}
+    metadata = resource.get("metadata") or {}
+    # El email sale de la API, no del cuerpo de la notificacion.
+    email = _first(
+        payer.get("email"),
+        nested.get("payer_email"),
+        resource.get("email"),
+    )
+    reference = str(_first(resource.get("external_reference")) or "")
+    workspace_pk = metadata.get("workspace_id")
 
     return {
         "event": event,
-        "email": email,
-        "external_id": external_id,
-        "period_end": None,
+        "email": str(email or "").strip().lower(),
+        "external_id": resource_id,
+        "reference": reference,
+        "workspace_pk": _as_pk(workspace_pk),
+        "amount": _as_amount(
+            _first(
+                resource.get("transaction_amount"),
+                nested.get("transaction_amount"),
+                resource.get("amount"),
+            )
+        ),
+        "period_end": _extract_period_end(resource),
     }
+
+
+def _mp_state(resource: dict) -> str:
+    """Estado real del pago segun Mercado Pago.
+
+    En /authorized_payments/{id} la respuesta es tipo factura: el estado de
+    arriba es 'scheduled' y el real viene anidado en 'payment.status'.
+    """
+    nested = resource.get("payment") or {}
+    for value in (
+        nested.get("status"),
+        resource.get("status"),
+        resource.get("summarized"),
+    ):
+        if value:
+            return str(value).strip().lower()
+    return ""
+
+
+def _as_pk(value) -> int:
+    """Id de workspace informado por el proveedor (0 si no viene)."""
+    try:
+        return max(0, int(str(value).strip()))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _mercadopago_resource(topic: str, resource_id: str):
+    """Trae el recurso notificado y el mapa de estados que le corresponde."""
+    if not resource_id:
+        raise ProviderMisconfigured("notificacion sin data.id")
+
+    if topic in ("subscription", "subscription_preapproval"):
+        return _mercadopago_get_subscription(resource_id), MP_SUBSCRIPTION_STATUS
+    if topic == "subscription_authorized_payment":
+        # Cobro recurrente de una suscripcion: el id es el del pago.
+        return _mercadopago_get_authorized_payment(resource_id), MP_PAYMENT_STATUS
+    return _mercadopago_get_payment(resource_id), MP_PAYMENT_STATUS
 
 
 def _normalize_generic(data: dict) -> dict:
@@ -376,6 +669,10 @@ def _normalize_generic(data: dict) -> dict:
         "event": _event_name(data),
         "email": _extract_email(data),
         "external_id": _extract_external_id(data),
+        "reference": _extract_reference(data),
+        "amount": _as_amount(
+            _first((data.get("attributes") or {}).get("amount"), data.get("amount"))
+        ),
         "period_end": _extract_period_end(data),
     }
 
@@ -385,7 +682,7 @@ def _handle(provider: str, payload: bytes, headers, data_id: str = "") -> dict:
     if provider == "mercadopago":
         # Mercado Pago sends data.id as a query parameter.
         _verify_mercadopago(payload, headers, data_id)
-        return _normalize_mercadopago(_read_json(payload), headers)
+        return _normalize_mercadopago(_read_json(payload), headers, data_id)
 
     if provider == "flow":
         # Flow posts form-urlencoded data with a token; there is nothing to
@@ -432,15 +729,23 @@ def billing_webhook(request):
         return HttpResponse(status=500)
 
     event = normalized["event"]
-    email = (normalized["email"] or "").strip().lower()
+    email = (normalized.get("email") or "").strip().lower()
+    reference = (normalized.get("reference") or "").strip()
 
-    if not email:
-        logger.warning("Billing webhook without a customer email: %s", event)
-        return JsonResponse({"status": "ignored"}, status=200)
-
-    workspace = Workspace.objects.filter(owner__email__iexact=email).first()
+    workspace, session = _resolve_workspace(
+        provider=provider,
+        reference=reference,
+        email=email,
+        external_id=normalized.get("external_id") or "",
+        workspace_pk=normalized.get("workspace_pk") or 0,
+    )
     if workspace is None:
-        logger.warning("No workspace found for %s", email)
+        logger.warning(
+            "No workspace found for reference=%s email=%s event=%s",
+            reference or "-",
+            email or "-",
+            event,
+        )
         return JsonResponse({"status": "unknown_customer"}, status=200)
 
     subscription, _ = SubscriptionStatus.objects.get_or_create(workspace=workspace)
@@ -451,16 +756,101 @@ def billing_webhook(request):
         subscription.current_period_end = normalized["period_end"]
 
     if event in ACTIVATION_EVENTS:
+        # Si el checkout sabe cuanto debia pagarse, el monto cobrado tiene que
+        # coincidir: si no, un pago de 1 peso no puede abrir un plan de 9990.
+        esperado = session.amount if session else 0
+        cobrado = normalized.get("amount") or 0
+        if esperado and cobrado and cobrado != esperado:
+            logger.warning(
+                "Checkout %s: se cobró %s y se esperaba %s",
+                reference or "-",
+                cobrado,
+                esperado,
+            )
+            return JsonResponse({"status": "amount_mismatch"}, status=200)
+
         subscription.status = SubscriptionStatus.Status.ACTIVE
+        if not subscription.current_period_end:
+            # Si el proveedor no dice hasta cuando vale el pago, se asume el
+            # ciclo del plan. Sin esto, un unico pago dejaria el Pro para
+            # siempre: el comando expire_subscriptions no podria vencerlo.
+            subscription.current_period_end = django_timezone.now() + timedelta(
+                days=settings.BILLING_PRO_PERIOD_DAYS
+            )
         workspace.plan = Workspace.Plan.PRO
         workspace.save(update_fields=["plan"])
+        _mark_checkout_paid(reference)
     elif event in CANCELLATION_EVENTS:
         subscription.status = SubscriptionStatus.Status.CANCELLED
-        workspace.plan = Workspace.Plan.FREE
-        workspace.save(update_fields=["plan"])
+        # Si el cliente ya pago un periodo que todavia no termina, el Pro se
+        # mantiene hasta su fin: el comando expire_subscriptions lo baja
+        # despues. Bajar el plan al cancelar cobrando de mas al cliente.
+        if not _paid_period_alive(subscription):
+            workspace.plan = Workspace.Plan.FREE
+            workspace.save(update_fields=["plan"])
+        _mark_checkout(reference, CheckoutSession.Status.CANCELLED)
+    elif event in PENDING_EVENTS:
+        return JsonResponse({"status": "pending", "event": event}, status=200)
     else:
         return JsonResponse({"status": "unhandled_event", "event": event}, status=200)
 
     subscription.save()
     logger.info("Billing event %s applied to workspace %s", event, workspace.pk)
     return JsonResponse({"status": "ok"})
+
+
+def _resolve_workspace(*, provider: str, reference: str, email: str, external_id: str, workspace_pk: int = 0):
+    """Busca el workspace al que pertenece este pago.
+
+    Primero por la referencia del checkout (la que mandamos al proveedor),
+    despues por el id externo del checkout y, al final, por el email del
+    pagador. El email es el ultimo recurso porque el pagador puede usar uno
+    distinto al de su cuenta: en ese caso el cobro queda acreditado y el
+    plan NO se activa en silencio.
+
+    Devuelve el workspace y el checkout encontrado (o None).
+    """
+    if reference:
+        session = (
+            CheckoutSession.objects.filter(reference=reference)
+            .select_related("workspace")
+            .first()
+        )
+        if session:
+            return session.workspace, session
+    if workspace_pk:
+        # Solo Mercado Pago lo manda, y lo manda en 'metadata', que viene de
+        # la API: es un valor nuestro, no uno que elija el pagador.
+        workspace = Workspace.objects.filter(pk=workspace_pk).first()
+        if workspace:
+            return workspace, None
+    if external_id:
+        session = (
+            CheckoutSession.objects.filter(external_id=external_id)
+            .select_related("workspace")
+            .first()
+        )
+        if session:
+            return session.workspace, session
+    if email:
+        workspace = Workspace.objects.filter(owner__email__iexact=email).first()
+        if workspace:
+            return workspace, None
+    return None, None
+
+
+def _paid_period_alive(subscription) -> bool:
+    """True si el cliente ya pago un periodo que todavia no termina."""
+    end = subscription.current_period_end
+    return bool(end and end > django_timezone.now())
+
+
+def _mark_checkout(reference: str, status: str) -> None:
+    """Actualiza el checkout que originó el pago."""
+    if not reference:
+        return
+    CheckoutSession.objects.filter(reference=reference).update(status=status)
+
+
+def _mark_checkout_paid(reference: str) -> None:
+    _mark_checkout(reference, CheckoutSession.Status.PAID)

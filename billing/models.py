@@ -7,6 +7,56 @@ that state so the app can gate features without calling out on every request.
 from django.db import models
 
 
+class CheckoutSession(models.Model):
+    """Checkout abierto en la pasarela.
+
+    Guarda la referencia que el comercio manda al proveedor al abrir el
+    checkout. Es lo que permite reconocer el pago en el webhook aunque el
+    pagador use un email distinto al de la cuenta.
+    """
+
+    class Status(models.TextChoices):
+        PENDING = "pending", "Pendiente"
+        PAID = "paid", "Pagado"
+        CANCELLED = "cancelled", "Cancelado"
+        FAILED = "failed", "Fallido"
+
+    workspace = models.ForeignKey(
+        "accounts.Workspace",
+        on_delete=models.CASCADE,
+        related_name="checkout_sessions",
+        verbose_name="Espacio de trabajo",
+    )
+    provider = models.CharField(max_length=32, verbose_name="Proveedor")
+    reference = models.CharField(
+        max_length=100, blank=True, verbose_name="Referencia del comercio"
+    )
+    external_id = models.CharField(
+        max_length=255, blank=True, verbose_name="ID del proveedor"
+    )
+    amount = models.IntegerField(default=0, verbose_name="Monto")
+    status = models.CharField(
+        max_length=16,
+        choices=Status.choices,
+        default=Status.PENDING,
+        verbose_name="Estado",
+    )
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Creado")
+    updated_at = models.DateTimeField(auto_now=True, verbose_name="Actualizado")
+
+    class Meta:
+        verbose_name = "Checkout"
+        verbose_name_plural = "Checkouts"
+        ordering = ["-created_at"]
+        indexes = [
+            models.Index(fields=["reference"]),
+            models.Index(fields=["external_id"]),
+        ]
+
+    def __str__(self):
+        return f"{self.provider}:{self.reference or self.external_id}"
+
+
 class SubscriptionStatus(models.Model):
     """Current subscription state of a workspace."""
 

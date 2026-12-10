@@ -1,14 +1,20 @@
 """Upgrade / paywall views."""
 
+import logging
+
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
 from django.http import Http404
-from django.shortcuts import render
+from django.shortcuts import redirect, render
 from django.views.decorators.http import require_POST
 
 from accounts.models import Workspace
+from gearstack_core.throttling import hit, is_blocked, make_key
 
+from .checkout import CheckoutError, create_checkout, provider_ready
 from .models import SubscriptionStatus
+
+logger = logging.getLogger(__name__)
 
 
 def _safe_checkout_url(url: str) -> str:
@@ -25,14 +31,21 @@ def _safe_checkout_url(url: str) -> str:
 def upgrade(request):
     """Show the paywall and the Pro plan details."""
     workspace = request.user.get_active_workspace()
-    subscription = getattr(workspace, "subscription", None)
+    return render(request, "billing/upgrade.html", _upgrade_context(request, workspace))
 
+
+def _upgrade_context(request, workspace, **extra) -> dict:
+    """Datos de la pantalla de upgrade."""
+    subscription = getattr(workspace, "subscription", None)
     checkout_url = _safe_checkout_url(settings.BILLING_CHECKOUT_URL)
+    ready = provider_ready()
     context = {
         "workspace": workspace,
         "subscription": subscription,
         "checkout_url": checkout_url,
-        "checkout_configured": bool(checkout_url),
+        # El checkout real de la pasarela tiene prioridad sobre la URL fija.
+        "checkout_ready": ready,
+        "checkout_configured": ready or bool(checkout_url),
         "price_label": settings.BILLING_PRO_PRICE_LABEL,
         "item_limit": workspace.item_limit,
         "items_remaining": workspace.items_remaining,
@@ -42,7 +55,49 @@ def upgrade(request):
         # En produccion es False y la unica via es el pago confirmado.
         "allow_manual_activation": settings.ALLOW_MANUAL_PRO_ACTIVATION,
     }
-    return render(request, "billing/upgrade.html", context)
+    context.update(extra)
+    return context
+
+
+@require_POST
+def checkout(request):
+    """Abre el checkout real en la pasarela y manda al usuario a pagar.
+
+    El checkout se crea en el servidor: la referencia del comercio viaja al
+    proveedor, asi que el webhook puede reconocer el pago aunque el
+    pagador use un email distinto al de su cuenta.
+    """
+    workspace = request.user.get_active_workspace()
+
+    # Abrir un checkout llama a la pasarela: sin limite, un usuario logeado
+    # puede llenar la pasarela de pedidos de pago.
+    key = make_key("checkout", workspace.pk)
+    if is_blocked(key, settings.CHECKOUT_RATE_LIMIT):
+        return render(
+            request,
+            "billing/upgrade.html",
+            _upgrade_context(
+                request,
+                workspace,
+                checkout_error="Demasiados intentos de pago seguidos. Espera un rato.",
+            ),
+        )
+    hit(key, settings.CHECKOUT_RATE_WINDOW)
+
+    try:
+        result = create_checkout(
+            workspace=workspace,
+            user=request.user,
+            request=request,
+        )
+    except CheckoutError as exc:
+        logger.warning("Checkout no se pudo crear: %s", exc)
+        return render(
+            request,
+            "billing/upgrade.html",
+            _upgrade_context(request, workspace, checkout_error=str(exc)),
+        )
+    return redirect(result["url"])
 
 
 @login_not_required
