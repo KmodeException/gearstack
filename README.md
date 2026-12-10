@@ -176,8 +176,8 @@ límite del plan gratuito, exportación CSV y webhooks de facturación.
 El bundle completo está en **[`docs/DEPLOY.md`](docs/DEPLOY.md)** y en
 **[`deploy/VPS-NO-DOCKER.md`](deploy/VPS-NO-DOCKER.md)**.
 
-Para la estrategia comercial (qué se puede cobrar bajo AGPL, qué pasarelas de
-pago funcionan desde Chile y el orden de puesta en marcha) ver
+Para el modelo de licencias (qué se puede cobrar bajo AGPL), los planes
+publicados y las pasarelas de pago compatibles ver
 **[`docs/MONETIZACION.md`](docs/MONETIZACION.md)**.
 
 Resumen con Docker:
@@ -213,12 +213,15 @@ Las más críticas:
 
 | Variable | Para qué sirve |
 |---|---|
-| `DJANGO_SECRET_KEY` | Firma de cookies y tokens CSRF. |
+| `DJANGO_SECRET_KEY` | Firma de cookies y tokens CSRF. **Obligatoria y única en producción**: sin ella la app no arranca. |
 | `DJANGO_DEBUG` | `False` en producción. |
 | `ALLOWED_HOSTS` | Dominios aceptados (protección contra Host header attacks). |
 | `CSRF_TRUSTED_ORIGINS` | Orígenes https permitidos para POST. |
+| `TRUST_PROXY_HEADERS` | `True` si la app está detrás de nginx (lee la IP real del cliente para los límites de peticiones). |
 | `DATABASE_URL` | `postgres://...` en producción. |
 | `BILLING_WEBHOOK_SECRET` | Verifica la firma de los webhooks de pago. |
+| `WEBHOOK_TIMESTAMP_TOLERANCE` | Ventana anti-replay de las notificaciones de pago (300 s). |
+| `LOGIN_FAILURE_LIMIT` | Fallos de login permitidos por combinación (IP, email). |
 | `FREE_PLAN_ITEM_LIMIT` | Límite de ítems del plan gratuito (30). |
 
 ---

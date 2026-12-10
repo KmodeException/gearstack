@@ -9,6 +9,7 @@ instead (12-factor).
 import os
 from pathlib import Path
 
+from django.utils.csp import CSP
 from environ import Env
 
 BASE_DIR = Path(__file__).resolve().parent.parent.parent
@@ -22,7 +23,10 @@ if _ENV_FILE.exists():
 # --------------------------------------------------------------------------
 # Core
 # --------------------------------------------------------------------------
-SECRET_KEY = env("DJANGO_SECRET_KEY", default="django-insecure-dev-only-key-change-me")
+# Valor por defecto SOLO para desarrollo: es publico, asi que en
+# produccion la app se niega a arrancar con el (ver production.py).
+INSECURE_DEFAULT_SECRET_KEY = "django-insecure-dev-only-key-change-me"
+SECRET_KEY = env("DJANGO_SECRET_KEY", default=INSECURE_DEFAULT_SECRET_KEY)
 DEBUG = env.bool("DJANGO_DEBUG", default=False)
 ALLOWED_HOSTS = env.list("ALLOWED_HOSTS", default=["localhost", "127.0.0.1"])
 CSRF_TRUSTED_ORIGINS = env.list("CSRF_TRUSTED_ORIGINS", default=[])
@@ -58,6 +62,7 @@ INSTALLED_APPS = DJANGO_APPS + THIRD_PARTY_APPS + LOCAL_APPS
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
+    "django.middleware.csp.ContentSecurityPolicyMiddleware",
     "whitenoise.middleware.WhiteNoiseMiddleware",
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
@@ -81,6 +86,7 @@ TEMPLATES = [
             "context_processors": [
                 "django.template.context_processors.debug",
                 "django.template.context_processors.request",
+                "django.template.context_processors.csp",
                 "django.contrib.auth.context_processors.auth",
                 "django.contrib.messages.context_processors.messages",
                 "gearstack_core.context_processors.workspace",
@@ -88,6 +94,54 @@ TEMPLATES = [
         },
     },
 ]
+
+# --------------------------------------------------------------------------
+# Content-Security-Policy
+# --------------------------------------------------------------------------
+# La app no carga nada de terceros: todo el CSS y el JS son propios. La
+# politica bloquea scripts que no vengan del propio dominio (el script inline
+# de base.html va con nonce), prohibe iframes y objetos, y limita a donde
+# se pueden enviar los formularios.
+SECURE_CSP = {
+    "default-src": [CSP.SELF],
+    "script-src": [CSP.SELF, CSP.NONCE],
+    # El color de cada categoria se aplica con un atributo style en linea.
+    "style-src": [CSP.SELF, CSP.UNSAFE_INLINE],
+    "img-src": [CSP.SELF, "data:"],
+    "font-src": [CSP.SELF],
+    "connect-src": [CSP.SELF],
+    "form-action": [CSP.SELF],
+    "frame-ancestors": [CSP.NONE],
+    "base-uri": [CSP.SELF],
+    "object-src": [CSP.NONE],
+}
+
+# --------------------------------------------------------------------------
+# Limites de peticiones
+# --------------------------------------------------------------------------
+# Con la app detras de nginx, REMOTE_ADDR es la IP del proxy: para poder
+# limitar por IP real hay que confiar en X-Forwarded-For. Solo activalo si la
+# app NO es alcanzable directamente (topologia recomendada: nginx -> app en
+# loopback).
+TRUST_PROXY_HEADERS = env.bool("TRUST_PROXY_HEADERS", default=False)
+
+# Fallos de login permitidos por combinacion (IP, email) antes de bloquear.
+LOGIN_FAILURE_LIMIT = env.int("LOGIN_FAILURE_LIMIT", default=5)
+# Fallos de login permitidos por IP (frena el spray contra muchas cuentas).
+LOGIN_IP_FAILURE_LIMIT = env.int("LOGIN_IP_FAILURE_LIMIT", default=30)
+# Fallos de login permitidos por email, sin mirar la IP. Cierra el hueco de
+# rotar IPs (o de falsificar X-Forwarded-For) contra una misma cuenta. Es un
+# limite alto a proposito: 20 intentos reales bloquean la cuenta 15 minutos,
+# lo que es un bloqueo temporal aceptable y evita el bloqueo indefinido.
+LOGIN_EMAIL_FAILURE_LIMIT = env.int("LOGIN_EMAIL_FAILURE_LIMIT", default=20)
+# Ventana de bloqueo, en segundos.
+LOGIN_LOCKOUT_SECONDS = env.int("LOGIN_LOCKOUT_SECONDS", default=900)
+# Notificaciones de webhook aceptadas por IP en una ventana de 60 s.
+WEBHOOK_RATE_LIMIT = env.int("WEBHOOK_RATE_LIMIT", default=60)
+WEBHOOK_RATE_WINDOW = env.int("WEBHOOK_RATE_WINDOW", default=60)
+# Ventana de tolerancia de la marca de tiempo de una notificacion de pago
+# (segundos). Fuera de esta ventana la notificacion se considera reenviada.
+WEBHOOK_TIMESTAMP_TOLERANCE = env.int("WEBHOOK_TIMESTAMP_TOLERANCE", default=300)
 
 # --------------------------------------------------------------------------
 # Authentication

@@ -1,7 +1,8 @@
 """Tests for registration, login and workspace creation."""
 
 from django.contrib.auth import get_user_model
-from django.test import TestCase
+from django.core.cache import cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 
 from accounts.models import Workspace
@@ -103,6 +104,72 @@ class AccessControlTests(TestCase):
         response = self.client.get(reverse("inventory:dashboard"))
         self.assertEqual(response.status_code, 302)
         self.assertIn(reverse("accounts:login"), response["Location"])
+
+
+class LoginThrottleTests(TestCase):
+    """La fuerza bruta contra el login se corta por combinacion (IP, email)."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="throttle@example.com", password="ClaveSegura123"
+        )
+
+    def _post(self, password, email="throttle@example.com"):
+        return self.client.post(
+            reverse("accounts:login"), {"username": email, "password": password}
+        )
+
+    def test_repeated_failures_are_blocked(self):
+        for _ in range(5):
+            self.assertEqual(self._post("ClaveIncorrecta").status_code, 200)
+        respuesta = self._post("ClaveIncorrecta")
+        self.assertEqual(respuesta.status_code, 429)
+        self.assertContains(
+            respuesta, "Demasiados intentos fallidos", status_code=429
+        )
+
+    def test_correct_password_is_also_refused_while_locked(self):
+        for _ in range(5):
+            self._post("ClaveIncorrecta")
+        self.assertEqual(self._post("ClaveSegura123").status_code, 429)
+
+    def test_a_successful_login_clears_the_counter(self):
+        self._post("ClaveIncorrecta")
+        self.assertEqual(self._post("ClaveSegura123").status_code, 302)
+        for _ in range(4):
+            self._post("ClaveIncorrecta")
+        self.assertEqual(self._post("ClaveSegura123").status_code, 302)
+
+    def test_another_account_from_the_same_ip_is_not_locked(self):
+        """El bloqueo es por (IP, email): no permite tumbar otra cuenta."""
+        User.objects.create_user(
+            email="otro@example.com", password="ClaveSegura123"
+        )
+        for _ in range(5):
+            self._post("ClaveIncorrecta")
+        respuesta = self._post("ClaveSegura123", email="otro@example.com")
+        self.assertEqual(respuesta.status_code, 302)
+
+    @override_settings(TRUST_PROXY_HEADERS=True)
+    def test_rotating_the_ip_does_not_beat_the_email_limit(self):
+        """Girar la IP (o falsificar X-Forwarded-For) no evade el limite."""
+        User.objects.create_user(
+            email="rotar@example.com", password="ClaveSegura123"
+        )
+        for i in range(20):
+            self.client.post(
+                reverse("accounts:login"),
+                {"username": "rotar@example.com", "password": "ClaveIncorrecta"},
+                headers={"x-forwarded-for": f"10.0.0.{i}"},
+            )
+        respuesta = self.client.post(
+            reverse("accounts:login"),
+            {"username": "rotar@example.com", "password": "ClaveSegura123"},
+            headers={"x-forwarded-for": "10.0.0.99"},
+        )
+        self.assertEqual(respuesta.status_code, 429)
+
 
     def test_landing_is_public(self):
         response = self.client.get(reverse("landing"))

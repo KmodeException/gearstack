@@ -3,10 +3,12 @@
 import hashlib
 import hmac
 import json
+import time
 
 from unittest.mock import patch
 
 from django.contrib.auth import get_user_model
+from django.core.cache import cache
 from django.test import TestCase, override_settings
 from django.urls import reverse
 
@@ -48,6 +50,13 @@ class UpgradePageTests(TestCase):
         self.assertTrue(response.context["checkout_configured"])
         self.assertContains(response, "https://pago.example.cl/checkout")
 
+    @override_settings(BILLING_CHECKOUT_URL="javascript:alert(1)")
+    def test_non_http_checkout_url_is_rejected(self):
+        """La URL viene de la configuracion, pero se renderiza como href."""
+        response = self.client.get(reverse("billing:upgrade"))
+        self.assertFalse(response.context["checkout_configured"])
+        self.assertNotContains(response, "javascript:alert")
+
 
 class ManualProActivationTests(TestCase):
     """El endpoint de activacion manual solo existe para demostraciones."""
@@ -85,8 +94,9 @@ class ManualProActivationTests(TestCase):
         self.assertEqual(self.workspace.plan, Workspace.Plan.FREE)
 
     def test_disabled_by_default(self):
+        """Con el flag apagado el endpoint no existe: 404, no 405."""
         response = self.client.post(reverse("billing:activate_pro"))
-        self.assertEqual(response.status_code, 405)
+        self.assertEqual(response.status_code, 404)
         self.workspace.refresh_from_db()
         self.assertEqual(self.workspace.plan, Workspace.Plan.FREE)
 
@@ -198,7 +208,7 @@ class StripeWebhookTests(TestCase):
                 "attributes": {"email": "stripe@example.com"},
             }
         ).encode("utf-8")
-        timestamp = "1700000000"
+        timestamp = str(int(time.time()))
         signature = hmac.new(
             SECRET.encode("utf-8"),
             f"{timestamp}.".encode("utf-8") + body,
@@ -223,7 +233,9 @@ class MercadoPagoWebhookTests(TestCase):
         )
         self.workspace = Workspace.objects.create(owner=self.user, name="Taller")
 
-    def _headers(self, data_id: str, request_id: str, ts: str) -> dict:
+    def _headers(self, data_id: str, request_id: str, ts: str = None) -> dict:
+        # Mercado Pago manda la marca de tiempo en milisegundos.
+        ts = ts or str(int(time.time() * 1000))
         manifest = f"id:{data_id};request-id:{request_id};ts:{ts};"
         signature = hmac.new(
             SECRET.encode("utf-8"), manifest.encode("utf-8"), hashlib.sha256
@@ -243,7 +255,7 @@ class MercadoPagoWebhookTests(TestCase):
                 "data": {"id": "999888"},
             }
         ).encode("utf-8")
-        headers = self._headers("999888", "req-1", "1700000000000")
+        headers = self._headers("999888", "req-1")
         response = self.client.post(
             reverse("billing:webhook") + "?data.id=999888",
             data=body,
@@ -261,7 +273,7 @@ class MercadoPagoWebhookTests(TestCase):
                 "data": {"id": "999888"},
             }
         ).encode("utf-8")
-        headers = self._headers("999888", "req-1", "1700000000000")
+        headers = self._headers("999888", "req-1")
 
         payment = {
             "id": 999888,
@@ -321,3 +333,79 @@ class FlowSignatureTests(TestCase):
             b"secreto", b"amount5000apiKeyXXXX-XXXXcurrencyCLP", hashlib.sha256
         ).hexdigest()
         self.assertEqual(flow_signature(params, "secreto"), expected)
+
+
+@override_settings(BILLING_WEBHOOK_SECRET=SECRET, BILLING_PROVIDER="stripe")
+class WebhookReplayTests(TestCase):
+    """Una notificacion capturada no se puede reenviar para siempre."""
+
+    def setUp(self):
+        cache.clear()
+        self.user = User.objects.create_user(
+            email="replay@example.com", password="ClaveSegura123"
+        )
+        self.workspace = Workspace.objects.create(owner=self.user, name="Taller")
+
+    def _post(self, timestamp):
+        body = json.dumps(
+            {
+                "type": "checkout.session.completed",
+                "attributes": {"email": "replay@example.com"},
+            }
+        ).encode("utf-8")
+        signature = hmac.new(
+            SECRET.encode("utf-8"),
+            f"{timestamp}.".encode("utf-8") + body,
+            hashlib.sha256,
+        ).hexdigest()
+        return self.client.post(
+            reverse("billing:webhook"),
+            data=body,
+            content_type="application/json",
+            headers={"Stripe-Signature": f"t={timestamp},v1={signature}"},
+        )
+
+    def test_fresh_notification_is_accepted(self):
+        response = self._post(str(int(time.time())))
+        self.assertEqual(response.status_code, 200)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.plan, Workspace.Plan.PRO)
+
+    def test_replayed_notification_is_rejected(self):
+        """La firma sigue siendo valida, pero la notificacion es vieja."""
+        response = self._post(str(int(time.time()) - 3600))
+        self.assertEqual(response.status_code, 400)
+        self.workspace.refresh_from_db()
+        self.assertEqual(self.workspace.plan, Workspace.Plan.FREE)
+
+
+@override_settings(
+    BILLING_WEBHOOK_SECRET=SECRET, BILLING_PROVIDER="lemonsqueezy", WEBHOOK_RATE_LIMIT=5
+)
+class WebhookRateLimitTests(TestCase):
+    """El webhook es publico: no puede usarse para inundar la app."""
+
+    def setUp(self):
+        cache.clear()
+
+    def test_flooding_the_webhook_is_throttled(self):
+        body = json.dumps(
+            {
+                "meta": {"event_name": "order_created"},
+                "attributes": {"user_email": "nadie@example.com"},
+            }
+        ).encode("utf-8")
+        signature = hmac.new(SECRET.encode("utf-8"), body, hashlib.sha256).hexdigest()
+
+        estados = []
+        for _ in range(8):
+            response = self.client.post(
+                reverse("billing:webhook"),
+                data=body,
+                content_type="application/json",
+                headers={"X-Signature": signature},
+            )
+            estados.append(response.status_code)
+
+        self.assertIn(429, estados)
+        self.assertEqual(estados[-1], 429)

@@ -1,5 +1,8 @@
 """Tests for the inventory CRUD, search, limits and export."""
 
+import csv
+import io
+
 from django.contrib.auth import get_user_model
 from django.test import TestCase, override_settings
 from django.urls import reverse
@@ -242,6 +245,7 @@ class ExportTests(InventoryTestBase):
         self.make_item(name="Visible")
         self.make_item(name="Oculto")
         response = self.client.get(reverse("inventory:export_csv"), {"q": "Visible"})
+
         body = response.content.decode("utf-8")
         self.assertIn("Visible", body)
         self.assertNotIn("Oculto", body)
@@ -252,3 +256,63 @@ class ExportTests(InventoryTestBase):
         )
         response = self.client.get(reverse("inventory:export_csv"))
         self.assertNotContains(response, "Ajeno Export")
+
+
+class CsvFormulaSafetyTests(InventoryTestBase):
+    """Excel y Google Sheets ejecutan como formula lo que empieza por = + - @.
+
+    Sin neutralizarlo, un nombre de item podria ejecutar codigo en el equipo
+    de quien abre el CSV exportado.
+    """
+
+    def _rows(self):
+        response = self.client.get(reverse("inventory:export_csv"))
+        texto = response.content.decode("utf-8")
+        return list(csv.reader(io.StringIO(texto)))
+
+    def test_formula_like_values_are_neutralised(self):
+        self.make_item(
+            name='=HYPERLINK("http://ejemplo.cl","clic")',
+            notes="+SUM(A1:A9)",
+            assigned_to="@cmd",
+        )
+        filas = self._rows()
+        datos = filas[1]
+        self.assertTrue(datos[0].startswith("'=HYPERLINK"))
+        self.assertTrue(datos[5].startswith("'@cmd"))
+        self.assertTrue(datos[6].startswith("'+SUM"))
+
+    def test_normal_values_are_left_untouched(self):
+        self.make_item(name="Taladro", notes="En buen estado", assigned_to="Camila")
+        filas = self._rows()
+        datos = filas[1]
+        self.assertEqual(datos[0], "Taladro")
+        self.assertEqual(datos[5], "Camila")
+        self.assertEqual(datos[6], "En buen estado")
+
+
+class CategoryColorTests(InventoryTestBase):
+    """El color se inyecta en un atributo style: solo se acepta un hex."""
+
+    def test_valid_hex_color_is_accepted(self):
+        response = self.client.post(
+            reverse("inventory:category_create"),
+            {"name": "Herramientas", "color_hex": "#ff8800"},
+        )
+        self.assertEqual(response.status_code, 302)
+        categoria = Category.objects.filter(
+            workspace=self.workspace, name="Herramientas"
+        ).first()
+        self.assertIsNotNone(categoria)
+        self.assertEqual(categoria.color_hex, "#ff8800")
+
+    def test_non_hex_color_is_rejected(self):
+        response = self.client.post(
+            reverse("inventory:category_create"),
+            {"name": "Mala", "color_hex": "red"},
+        )
+        self.assertEqual(response.status_code, 302)
+        self.assertFalse(
+            Category.objects.filter(workspace=self.workspace, name="Mala").exists()
+        )
+

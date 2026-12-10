@@ -83,7 +83,7 @@
         </div>
     </noscript>
 
-    <script>
+    <script {% csp_nonce_attr %}>
         // Cada peticion HTMX lleva el token CSRF.
         document.body.addEventListener('htmx:configRequest', function (event) {
             event.detail.headers['X-CSRFToken'] = '{{ csrf_token }}';

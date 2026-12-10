@@ -9,7 +9,7 @@ import os
 from django.core.exceptions import ImproperlyConfigured
 
 from .base import *  # noqa: F401,F403
-from .base import BASE_DIR, env  # noqa: F401
+from .base import BASE_DIR, INSECURE_DEFAULT_SECRET_KEY, env  # noqa: F401
 
 DEBUG = False
 
@@ -22,6 +22,16 @@ if not os.environ.get("DATABASE_URL"):
 # Mejor fallar al arrancar, con un mensaje claro.
 if not os.environ.get("ALLOWED_HOSTS"):
     raise ImproperlyConfigured("ALLOWED_HOSTS must be set in production.")
+
+# La SECRET_KEY por defecto de desarrollo es PUBLICA: con ella se pueden
+# falsificar sesiones y tokens CSRF. En produccion es obligatoria y tiene que
+# ser distinta de ese valor por defecto.
+_secret_key = os.environ.get("DJANGO_SECRET_KEY", "")
+if not _secret_key or _secret_key == INSECURE_DEFAULT_SECRET_KEY:
+    raise ImproperlyConfigured(
+        "DJANGO_SECRET_KEY must be set to a unique random value in production. "
+        "Generate one with: python3 -c \"import secrets; print(secrets.token_urlsafe(64))\""
+    )
 
 DATABASES = {"default": env.db("DATABASE_URL")}
 DATABASES["default"]["CONN_MAX_AGE"] = env.int("CONN_MAX_AGE", default=60)
@@ -50,6 +60,12 @@ SECURE_REFERRER_POLICY = "same-origin"
 SECURE_CROSS_ORIGIN_OPENER_POLICY = "same-origin"
 
 SESSION_COOKIE_AGE = env.int("SESSION_COOKIE_AGE", default=3600)
+
+# La app corre detras de nginx y solo se publica en loopback: se puede
+# confiar en X-Forwarded-For para saber la IP real del cliente (la que usa
+# el limite de intentos de login). Si expones la app directamente, dejalo en
+# False.
+TRUST_PROXY_HEADERS = env.bool("TRUST_PROXY_HEADERS", default=True)
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True
 
 # --------------------------------------------------------------------------

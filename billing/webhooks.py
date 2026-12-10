@@ -27,6 +27,7 @@ import hashlib
 import hmac
 import json
 import logging
+import time
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -39,6 +40,7 @@ from django.views.decorators.csrf import csrf_exempt
 from django.views.decorators.http import require_POST
 
 from accounts.models import Workspace
+from gearstack_core.throttling import client_ip, hit, make_key
 
 from .models import SubscriptionStatus
 
@@ -102,12 +104,39 @@ def _hmac_hex(secret: str, message: str) -> str:
     ).hexdigest()
 
 
+def _check_timestamp(raw: str) -> None:
+    """Rechaza notificaciones cuya marca de tiempo es antigua.
+
+    Sin esta ventana, una notificacion capturada se podria reenviar para
+    siempre y dejar (o volver a dejar) un workspace en Pro sin que nadie
+    pague. Solo se aplica donde la marca de tiempo forma parte de lo
+    firmado: asi un atacante no puede "refrescarla" sin conocer el secreto.
+    """
+    try:
+        value = int(str(raw).strip())
+    except (TypeError, ValueError):
+        raise SignatureError("timestamp ilegible")
+    # Mercado Pago manda milisegundos y Stripe segundos.
+    if value > 100_000_000_000:
+        value //= 1000
+    tolerance = getattr(settings, "WEBHOOK_TIMESTAMP_TOLERANCE", 300)
+    if abs(int(time.time()) - value) > tolerance:
+        raise SignatureError("notificacion fuera de la ventana de tiempo")
+
+
 def _verify_lemon_squeezy(payload: bytes, headers) -> None:
     """X-Signature = HMAC-SHA256 hex of the raw body."""
     signature = headers.get("X-Signature", "")
     body = payload.decode("utf-8", "replace")
     if not hmac.compare_digest(_hmac_hex(_secret(), body), signature):
         raise SignatureError("lemon squeezy signature mismatch")
+    # Lemon Squeezy no firma la marca de tiempo, pero la envia: si esta
+    # presente se usa para descartar notificaciones reenviadas. Al no estar
+    # firmada, un atacante con el cuerpo capturado podria actualizarla; por
+    # eso esta pasarela queda solo para tiendas ya abiertas.
+    timestamp = headers.get("X-Signature-Timestamp", "")
+    if timestamp:
+        _check_timestamp(timestamp)
 
 
 def _verify_stripe(payload: bytes, headers) -> None:
@@ -123,6 +152,8 @@ def _verify_stripe(payload: bytes, headers) -> None:
     expected = _hmac_hex(_secret(), f"{timestamp}.{body}")
     if not hmac.compare_digest(expected, signature):
         raise SignatureError("stripe signature mismatch")
+    # El ts forma parte de lo firmado: solo el proveedor puede moverlo.
+    _check_timestamp(timestamp)
 
 
 def _verify_mercadopago(payload: bytes, headers, data_id: str = "") -> None:
@@ -138,6 +169,10 @@ def _verify_mercadopago(payload: bytes, headers, data_id: str = "") -> None:
     timestamp, signature = parts.get("ts"), parts.get("v1")
     if not signature:
         raise SignatureError("mercadopago signature header incomplete")
+    if not timestamp:
+        # Sin ts no se puede descartar una notificacion reenviada: se
+        # rechaza en vez de aceptarla sin proteccion.
+        raise SignatureError("mercadopago signature header without ts")
 
     request_id = headers.get("x-request-id", "")
     manifest = ""
@@ -150,6 +185,8 @@ def _verify_mercadopago(payload: bytes, headers, data_id: str = "") -> None:
 
     if not hmac.compare_digest(_hmac_hex(_secret(), manifest), signature):
         raise SignatureError("mercadopago signature mismatch")
+    # El ts forma parte del manifiesto firmado.
+    _check_timestamp(timestamp)
 
 
 def flow_signature(params: dict, secret_key: str) -> str:
@@ -372,6 +409,13 @@ def billing_webhook(request):
     """Endpoint called by the payment provider."""
     provider = settings.BILLING_PROVIDER.lower()
     payload = request.body
+
+    # El endpoint es publico (los proveedores no mandan token CSRF): se
+    # limita por IP para que no sirva de inundador de logs ni de base de datos.
+    rate_key = make_key("webhook", client_ip(request))
+    if hit(rate_key, settings.WEBHOOK_RATE_WINDOW) > settings.WEBHOOK_RATE_LIMIT:
+        logger.warning("Billing webhook rate limit exceeded.")
+        return HttpResponse(status=429)
 
     try:
         normalized = _handle(

@@ -58,7 +58,7 @@ Que NO puede hacer un tercero:
     por la que se eligió AGPL para este proyecto.
 
 --------------------------------------------------------------------------------
-2. Lo que NO puedes cobrar (y por que importa para tu pricing)
+2. Lo que NO puedes cobrar (y por que importa para el precio)
 --------------------------------------------------------------------------------
 
 La AGPL concede a cualquiera el derecho a instalar y ejecutar el codigo sin
@@ -70,21 +70,19 @@ modificar, sin pagar nada. Por lo tanto:
     No existe esa posibilidad: la AGPL no se puede enmendar ni derogar de
     forma unilateral.
 
-Esto cambia el producto "Licencia Self-Hosted de USD 39" del plan original.
-Ese producto, tal como estaba redactado, vendia algo que el comprador ya
-tiene gratis. La forma correcta de venderlo es:
+Un paquete que solo consista en el derecho a instalar no es un producto:
+la licencia ya lo concede gratis. La forma correcta de empaquetarlo es
+agregando servicio:
 
-  Self-Hosted + Soporte + White-label (~USD 39-79, pago unico)
+  Self-Hosted + Soporte + Garantia + White-label
     - Instalacion en tu propio servidor (gratis en terminos de licencia,
-      pero con guia de despliegue y assistance).
+      pero con guia de despliegue y asistencia).
     - Garantia y soporte por un periodo definido.
     - Permiso de marca: usar tu propia marca, sin marca GearStack.
-    - Acceso a ramas/funcionalidades prioritarias, si las hay.
     - Opcion de contrato de reventa para revendedores.
 
 Lo que se monetiza de verdad es el **servicio y la confianza**, no el permiso
-de uso. Eso ademas es coherente con el resto del negocio: tu SaaS Pro, el
-alojamiento gestionado y el soporte.
+de uso: tu SaaS Pro, el alojamiento gestionado y el soporte.
 
 --------------------------------------------------------------------------------
 3. La marca "GearStack"

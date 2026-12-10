@@ -2,6 +2,7 @@
 
 from django.conf import settings
 from django.contrib.auth.decorators import login_not_required
+from django.http import Http404
 from django.shortcuts import render
 from django.views.decorators.http import require_POST
 
@@ -10,12 +11,23 @@ from accounts.models import Workspace
 from .models import SubscriptionStatus
 
 
+def _safe_checkout_url(url: str) -> str:
+    """Solo se acepta un checkout http(s).
+
+    La URL viene de la configuracion, pero se renderiza como href: un
+    "javascript:" accidental seria un XSS servido desde la propia app.
+    """
+    if url and url.lower().startswith(("https://", "http://")):
+        return url
+    return ""
+
+
 def upgrade(request):
     """Show the paywall and the Pro plan details."""
     workspace = request.user.get_active_workspace()
     subscription = getattr(workspace, "subscription", None)
 
-    checkout_url = settings.BILLING_CHECKOUT_URL
+    checkout_url = _safe_checkout_url(settings.BILLING_CHECKOUT_URL)
     context = {
         "workspace": workspace,
         "subscription": subscription,
@@ -55,9 +67,9 @@ def activate_pro(request):
     POST only: activar el plan no puede ser el efecto de un simple GET.
     """
     if not settings.ALLOW_MANUAL_PRO_ACTIVATION:
-        from django.http import HttpResponseNotAllowed
-
-        return HttpResponseNotAllowed(["POST"])
+        # 404 y no 405: el endpoint no existe en produccion y no se announce
+        # que metodo habria que usar.
+        raise Http404("Este endpoint no esta disponible.")
 
     workspace = request.user.get_active_workspace()
     workspace.plan = Workspace.Plan.PRO

@@ -88,7 +88,8 @@ Hay **dos archivos de entorno** y no se mezclan:
 En `.env.production` **obligatorio**:
 
 - `DJANGO_SECRET_KEY` — genera una con
-  `python3 -c "import secrets; print(secrets.token_urlsafe(64))"`
+  `python3 -c "import secrets; print(secrets.token_urlsafe(64))"`.
+  Sin ella (o con la clave por defecto) la app **no arranca**.
 - `ALLOWED_HOSTS` y `CSRF_TRUSTED_ORIGINS` — con tu dominio **https**
 - `BILLING_WEBHOOK_SECRET` — el secreto que entrega el proveedor de pagos
 
@@ -231,7 +232,34 @@ Guía completa, con los archivos de ejemplo y el troubleshooting:
 - `X-Frame-Options: DENY`, `nosniff`, `Referrer-Policy`
 - `ALLOWED_HOSTS` obligatorio desde el entorno
 - `DATABASE_URL` obligatorio: sin él la aplicación **no arranca**
+- **`DJANGO_SECRET_KEY` obligatorio y único**: con la clave por defecto de
+  desarrollo (que es pública) se podrían falsificar sesiones y tokens CSRF.
+  La app **no arranca** si falta o si es ese valor por defecto
+- **Content-Security-Policy** activa: los scripts inline van con *nonce*,
+  `object-src` y `frame-ancestors` van en `none`, y las peticiones XHR solo
+  pueden ir al propio dominio
 - logs a stdout con formato
+
+### Límites de peticiones (contra abuso y fuerza bruta)
+
+| Control | Por defecto | Qué corta |
+|---|---|---|
+| `LOGIN_FAILURE_LIMIT` | 5 fallos por (IP, email) | Fuerza bruta contra una cuenta. El bloqueo es por **combinación**: un atacante no puede bloquear la cuenta de otra persona. |
+| `LOGIN_IP_FAILURE_LIMIT` | 30 fallos por IP | Spray: probar muchas cuentas desde un mismo origen. |
+| `LOGIN_EMAIL_FAILURE_LIMIT` | 20 fallos por email | Girar la IP (o falsificar `X-Forwarded-For`) contra una misma cuenta. Límite alto a propósito: bloquea 15 minutos, no indefinidamente. |
+| `LOGIN_LOCKOUT_SECONDS` | 900 s | Ventana del bloqueo. |
+| `WEBHOOK_RATE_LIMIT` / `WEBHOOK_RATE_WINDOW` | 60 por 60 s | Inundación del webhook público. |
+| `WEBHOOK_TIMESTAMP_TOLERANCE` | 300 s | **Replay**: una notificación de pago capturada y reenviada más tarde se rechaza aunque la firma siga siendo válida. |
+
+Todos se pueden ajustar por entorno; los valores por defecto están en
+`.env.production.example`.
+
+> [!WARNING]
+> Los contadores viven en la **caché de Django**, que por defecto es
+> `LocMemCache`: **es memoria por proceso**. Con varios workers de gunicorn
+> (`GUNICORN_WORKERS=3`) el límite real es hasta 3 veces mayor, porque cada
+> worker lleva su propio contador. Para que los límites sean exactos hay que
+> configurar una caché compartida (Redis/Memcached) en `CACHES`.
 
 ### Cosas que debes hacer tú
 

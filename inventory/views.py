@@ -280,6 +280,20 @@ def category_create(request):
     return redirect("inventory:dashboard")
 
 
+# Excel y Google Sheets interpretan como formula cualquier celda que
+# empiece por = + - @. Sin neutralizarlo, un nombre de item podria ejecutar
+# una formula en el equipo de quien abre el CSV exportado.
+CSV_FORMULA_TRIGGERS = ("=", "+", "-", "@", "\t", "\r")
+
+
+def _csv_safe(value) -> str:
+    """Devuelve el valor listo para CSV, sin riesgo de formula."""
+    text = "" if value is None else str(value)
+    if text.startswith(CSV_FORMULA_TRIGGERS):
+        return "'" + text
+    return text
+
+
 def export_csv(request):
     """Export the current filtered items as CSV."""
     workspace = _workspace(request)
@@ -303,13 +317,13 @@ def export_csv(request):
     for item in items:
         writer.writerow(
             [
-                item.name,
-                item.category.name if item.category else "",
-                item.sku_or_serial,
-                item.quantity,
-                item.get_status_display(),
-                item.assigned_to,
-                item.notes,
+                _csv_safe(item.name),
+                _csv_safe(item.category.name if item.category else ""),
+                _csv_safe(item.sku_or_serial),
+                _csv_safe(item.quantity),
+                _csv_safe(item.get_status_display()),
+                _csv_safe(item.assigned_to),
+                _csv_safe(item.notes),
             ]
         )
     return response

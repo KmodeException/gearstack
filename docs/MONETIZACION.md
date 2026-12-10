@@ -1,312 +1,143 @@
-# Plan de monetización y puesta en marcha
+# Modelo comercial, licencias y pagos
 
-> Documento vivo. Última actualización: **2026-12-09**.
-> Verificado contra la documentación oficial de cada plataforma (ver fuentes).
-
----
-
-## 1. Punto de partida honesto
-
-El código está listo y la licencia está elegida. Lo que **no** está resuelto es
-el lado comercial, y ahí hay tres Truths que conviene mirar de frente:
-
-### 1.1 El repo ya era público
-
-Cuando se publicó bajo MIT (v0.1.0, hace unas horas) el repo quedó accesible.
-Una licencia no des-publica código ya publicado. Hoy está bajo **AGPL-3.0-only**,
-que es la mejor posición posible desde ese punto de partida: cierra el clonado
-como SaaS sin perder visibilidad.
-
-### 1.2 El límite real no es la licencia
-
-Para clientes como talleres mecánicos o productoras, el código no es el
-producto: el producto es "que funcione y que me lo instalen". Ninguna licencia
-impide que un cliente te pague. Lo que la AGPL protege es el escenario
-específico de **otro desarrollador** montando tu SaaS.
-
-### 1.3 El cuello de botella real:ayudar al cliente a comprar
-
-Venderse a pymes chilenas es trabajo comercial, no de código. El código ya no
-es el cuello de botella; lo es conseguir los primeros 10 clientes y que no te
-llamen por cualquier cosa.
+> Documento público. Describe qué se puede hacer con la licencia de GearStack,
+> qué planes existen y cómo está integrado el cobro.
+>
+> La estrategia interna del proyecto (precios no publicados, economía
+> unitaria, metas y canales de venta) no se publica en este repositorio.
 
 ---
 
-## 2. Qué puedes cobrar bajo AGPL-3.0
+## 1. Qué puedes hacer con la licencia
 
-| No puedes cobrar | Sí puedes cobrar |
-|---|---|
-| El derecho a instalar o ejecutar el software | Hosting gestionado (tu SaaS Pro) |
-| "Quitar" la AGPL | Soporte, garantía, SLA |
-| El derecho a modificar el código | Marca propia / white-label |
-| | Trabajo a medida y consultoría |
-| | Hosting gestionado de la instalación del cliente |
-| | Contratos de reventa |
+GearStack se distribuye bajo **AGPL-3.0-only**. En pocas palabras:
 
-**Reformulación del producto self-hosted:**
+**Te permite:**
 
-> **Self-Hosted + Soporte + Garantía + White-label** (pago único)
-> - Instalación en su servidor: gratis en licencia, assisted con guía y
->   configuración assisted si la quieres
-> - Garantía y soporte por un período definido
-> - Permiso de marca: usan su marca, no "GearStack"
-> - Opción de contrato de reventa
+- Ejecutar GearStack, incluido comercialmente.
+- Operar tu propio servicio SaaS y cobrar suscripciones.
+- Modificar el código y distribuir las modificaciones.
+- Instalar una copia en tu propio servidor o en el de tu empresa, gratis.
+- Vender soporte, garantía, alojamiento gestionado y trabajo a medida.
 
-El error original de la planificacion era vender "la licencia de instalación".
-Bajo AGPL ese producto no existe: el derecho ya es de todos.
+**Te obliga a:**
 
----
+- Publicar el código fuente de **cualquier versión modificada** que pongas a
+  disposición de usuarios a través de una red (sección 13, la "network
+  clause"). Si cambias el código y lo sirves como web app, debes ofrecer a tus
+  usuarios el código fuente de tu versión modificada.
+- Mantener intactos los avisos de copyright y la licencia.
+- Licenciar el trabajo derivado bajo AGPL cuando lo distribuyas.
 
-## 3. Arquitectura de precios recomendada
+**Lo que un tercero no puede hacer:** levantar un clon modificado de tu SaaS
+sin publicar sus cambios. Esa es justamente la garantía que ofrece la
+sección 13.
 
-Pensada para clientes SMB chilenos con costo de soporte bajo.
-
-| Plan | Precio | Qué incluye | Para qué |
-|---|---|---|---|
-| **Free** | $0 | Hospedado, 1 workspace, 30 ítems, export CSV | Adquisición y demo |
-| **Pro** | $9.990 CLP/mes (anual $89.990) | Ítems ilimitados, 3 workspaces, soporte por email, CSV | El producto principal |
-| **Pro Anual** | $89.990 CLP/año | Todo Pro, 2 meses gratis | Reduce churn y mejora caja |
-| **Self-Hosted Pack** | USD 39–79 (pago único) | Instalación + 3 meses soporte + white-label | Clientes con servidor propio |
-| **Estudio/Taller** | $19.990 CLP/mes | 5+ workspaces, usuarios múltiples, API, reportes | Cuentas grandes (futuro) |
-
-**Por qué estos números:**
-
-- El free tier de 30 ítems es el que ya implementaste y está bien calibrado:
-  un taller con 30 herramientas ya tiene el problema, uno con 10 no.
-- $9.990 CLP/mes ≈ USD 11. Es menos que una hora de mano de obra del
-  cliente. La venta es "deja de perder la llave del taladro", no "software".
-- **El plan anual importa más que el precio**: para un negocio chico, la
-  fricción de "cancelar" es alta. Y para ti, cobrar por adelantado mejora el
-  caixa y reduce el costo de soporte por cliente.
-- El escalón Studio no existe todavía (no hay usuarios múltiples ni API).
-  Ponlo en la landing como "próximamente" para medir interés, pero no lo
-  vendas hasta que exista.
+El detalle está en [NOTICE](../NOTICE) y en [LICENSE](../LICENSE).
 
 ---
 
-## 4. Pasarelas de pago: qué puedes usar desde Chile
+## 2. Lo que no se puede cobrar
 
-Verificado en diciembre 2026. Esto cambió respecto de lo que asumía el plan
-original y **cambia la implementación**.
+La AGPL concede a cualquiera el derecho a instalar y ejecutar el código sin
+modificar, sin pagar nada. Por lo tanto:
 
-### 4.1 Lo que queda descartado
+- **No se puede cobrar "por el derecho a instalar GearStack en tu servidor".**
+  Ese derecho ya lo tiene todo el mundo gratis.
+- **No se puede cobrar "por quitar la AGPL".** La AGPL no se puede enmendar ni
+  derogar de forma unilateral.
 
-| Pasarela | Estado para un desarrollador en Chile |
-|---|---|
-| **Lemon Squeezy** | **Cerró los registros el 16-11-2026** y deja de procesar pagos el **31-03-2027**. Solo sirve para tiendas ya abiertas. |
-| **Stripe** | Chile no es país soportado para abrir cuenta de vendedor. |
-| **Stripe Managed Payments** | 37–39 ubicaciones soportadas; **Chile está explícitamente fuera** (igual que Brasil, México, Argentina, Colombia). |
+Lo que sí se puede cobrar es el **servicio**: soporte, garantía, alojamiento
+gestionado, trabajo a medida, marca propia (white-label) y reventa.
 
-### 4.2 Lo que sí funciona
+Un paquete de instalación que solo consista en el derecho a instalar no es
+un producto: es algo que la licencia ya concede. La forma correcta de
+empaquetarlo es agregando servicio:
 
-| Pasarela | Requisitos | Comisión | Suscripciones | Nota |
-|---|---|---|---|---|
-| **Flow.cl** | Cuenta + 18 años + cuenta bancaria + **inicio de actividades** | 3,19% + IVA (día hábil siguiente) o 2,89% + IVA (3er día) | Sí (cargo automático) | **Permite 2 a 12 cuotas sin interés**. |
-| **Mercado Pago** | Cuenta vendedor + aplicación | 3,19% + IVA (inmediato) o 2,89% + IVA (10 días) | Sí (API) | Link de pago listo para usar por WhatsApp. |
-| **Khipu** | Transferencia | 0,69% + IVA | No | El más barato, solo para transferencia. |
-| **Paddle / Polar / Gumroad / Creem** | Venta de productos digitales | Variable | Variable | MoR: resuelven impuestos internationale. |
-
-### 4.3 Recomendación
-
-**Dos pasarelas, según el producto:**
-
-1. **Flow.cl para el SaaS Pro en Chile.** Razones: cobro en CLP, cuotas sin
-   interés (un taller puede pagar $9.990 en 3 cuotas de $3.330 en vez de todo
-   junto, que es el argumento que más pesa en la decisión de compra de una
-   pyme), y suscripción nativa.
-2. **Gumroad o Paddle para la licencia self-hosted**, por tratarse de un
-   producto digital de pago único dirigido a cliente.latinoamericano.
-   **No Mercado Pago para esto**: MercadoPago no cubre mercados fuera de los
-   7 países de su región.
-
-### 4.4 Requisito previo que casi nadie menciona
-
-> [!WARNING]
-> **Desde el 1 de octubre de 2025** (Circular N°38 del SII, Ley 21.713) los
-> operadores de medios de pago electrónico deben exigir **inicio de
-> actividades** a quien contrate sus servicios para desarrollar una actividad
-> económica. En la práctica **ya no existe pasarela donde puedas vender de
-> forma habitual solo con tu RUT personal**.
-
-Esto es una tarea administrativa real, con plazos del SII, que conviene
-resolver **antes** de la puesta en marcha. Mientras tanto, el plan gratuito y
-la demo siguen funcionando sin ella.
+    Self-Hosted + Soporte + Garantia + White-label
+      - Instalación en tu propio servidor (gratis en términos de licencia,
+        pero con guía de despliegue y asistencia).
+      - Garantía y soporte por un período definido.
+      - Permiso de marca: usar tu propia marca, sin la marca GearStack.
+      - Opción de contrato de reventa para revendedores.
 
 ---
 
-## 5. Cambios técnicos aplicados a esta estrategia
+## 3. Planes
 
-El webhook original apuntaba a Lemon Squeezy y Stripe, las dos plataformas que
-**no puedes usar desde Chile**. Se reescribió para soportar las que sí:
+| Plan | Precio | Qué incluye |
+|---|---|---|
+| **Gratis** | $0 | Hospedado, 1 espacio de trabajo, hasta 30 ítems, búsqueda en vivo, export CSV |
+| **Pro** | precio vigente en la web | Ítems ilimitados, export CSV, historial completo de movimientos, soporte por email |
+
+El precio se configura con la variable `BILLING_PRO_PRICE_LABEL` y se muestra
+en la landing y en la pantalla de upgrade. El límite de ítems del plan
+gratuito se ajusta con `FREE_PLAN_ITEM_LIMIT`.
+
+---
+
+## 4. Pasarelas de pago
+
+La app trae un webhook que funciona con varias pasarelas. Cada una autentica
+las notificaciones de forma distinta, así que el endpoint las normaliza a un
+formato común.
 
 | Proveedor | Autenticación de la notificación | Estado |
 |---|---|---|
-| `mercadopago` | HMAC-SHA256 sobre el manifiesto `id:...;request-id:...;ts:...;` (header `x-signature`) | Implementado y testeado |
-| `flow` | Flow **no firma** el webhook: llega un `token` y hay que consultar el estado en la API de Flow | Implementado |
-| `stripe` | `Stripe-Signature: t=..,v1=..` | Mantenido (para cuando tengas entidad elegible) |
-| `lemonsqueezy` | HMAC-SHA256 hex del body (`X-Signature`) | Mantenido (tiendas existentes) |
+| `mercadopago` | HMAC-SHA256 sobre el manifiesto `id:...;request-id:...;ts:...;` (cabecera `x-signature`) | Implementado y testeado |
+| `flow` | Flow **no firma** el webhook: llega un `token` y hay que consultar el estado real en la API de Flow | Implementado |
+| `stripe` | `Stripe-Signature: t=..,v1=..` | Mantenido |
+| `lemonsqueezy` | HMAC-SHA256 hex del cuerpo (`X-Signature`) | Mantenido |
 
-Otros cambios:
+### Notas de seguridad del webhook
 
-- `BILLING_CHECKOUT_URL` ya no apunta a `/billing/upgrade/` por defecto (era un
-  bucle: el botón "Activar Pro" se enlazaba a sí mismo). Ahora el botón aparece
-  deshabilitado con un aviso hasta que configures el checkout real.
-- `ALLOW_MANUAL_PRO_ACTIVATION` estaba referenciado en el código pero nunca
-  definido en settings, así que el endpoint manual siempre devolvía 405. Ahora
-  existe y es `False` por defecto.
-- Un webhook con credenciales faltantes devuelve **503**, no 400: es un
-  problema nuestro y el proveedor debe reintentar, no darla por rechazada.
-- 56 tests (antes 43).
+- **Falla cerrado**: si `BILLING_WEBHOOK_SECRET` está vacío, toda
+  notificación se rechaza con **400**.
+- **Anti-replay**: la marca de tiempo de la notificación tiene una ventana de
+  tolerancia (`WEBHOOK_TIMESTAMP_TOLERANCE`, 5 minutos por defecto). Una
+  notificación capturada y reenviada más tarde se rechaza, aunque la firma
+  siga siendo válida. El control se aplica donde la marca de tiempo forma
+  parte de lo firmado (Stripe `t`, Mercado Pago `ts`) y, en Lemon Squeezy,
+  cuando el proveedor envía `X-Signature-Timestamp`.
+- **Límite de peticiones**: `WEBHOOK_RATE_LIMIT` notificaciones por IP cada
+  `WEBHOOK_RATE_WINDOW` segundos. Si se supera, responde **429**.
+- **503 vs 400**: un webhook firmado correctamente pero sin credenciales del
+  proveedor devuelve **503**, para que el proveedor reintente en vez de
+  darla por rechazada.
 
----
+### Qué pasarelas se pueden usar desde Chile
 
-## 6. Puesta en marcha en la VPS: orden recomendado
-
-### Fase 0 — Antes de tocar el servidor (1–2 días)
-
-- [ ] Iniciar actividades en el SII (prerrequisito legal para cobrar).
-- [ ] Crear la cuenta en Flow.cl (o Mercado Pago) y el producto/suscripción.
-- [ ] Crear el producto en Gumroad/Paddle para la licencia self-hosted.
-- [ ] Completar los datos de la VPS en tu nota privada.
-- [ ] Decidir el dominio y apuntar el DNS.
-
-### Fase 1 — Servidor (1 día)
-
-```bash
-# Sistema base (Debian/Ubuntu)
-sudo apt update && sudo apt install -y postgresql nginx python3-venv
-
-# Base de datos
-sudo -u postgres psql <<'SQL'
-CREATE USER gearstack WITH PASSWORD '<PASSWORD_Fuerte>';
-CREATE DATABASE gearstack OWNER gearstack;
-ALTER DATABASE gearstack SET timezone TO 'America/Santiago';
-SQL
-
-# Codigo y usuario de servicio
-sudo useradd --system --create-home --home-dir /opt/gearstack gearstack
-sudo -u gearstack git clone git@github.com:KmodeException/gearstack.git /opt/gearstack
-cd /opt/gearstack
-sudo -u gearstack python3 -m venv .venv
-sudo -u gearstack .venv/bin/pip install -r requirements.txt
-```
-
-### Fase 2 — Configuración (1 hora)
-
-```bash
-cp .env.production.example .env.production
-sudo nano .env.production     # completar valores
-sudo chmod 600 .env.production
-sudo chown gearstack:gearstack .env.production
-```
-
-Valores que **no** puedes dejar sin configurar:
-
-| Variable | Valor |
+| Pasarela | Disponibilidad para un desarrollador en Chile |
 |---|---|
-| `DJANGO_SECRET_KEY` | el que esta en tu nota privada |
-| `ALLOWED_HOSTS` | tu dominio |
-| `CSRF_TRUSTED_ORIGINS` | `https://tu-dominio` (con https, o los formularios dan 403) |
-| `DATABASE_URL` | `postgres://gearstack:<pass>@127.0.0.1:5432/gearstack` |
-| `BILLING_PROVIDER` | `flow` o `mercadopago` |
-| `BILLING_WEBHOOK_SECRET` | el secreto que te da el proveedor |
-| `BILLING_CHECKOUT_URL` | el link de pago real |
-| `SOURCE_URL` | la URL del repo (ya viene por defecto) |
-
-```bash
-sudo -u gearstack .venv/bin/python manage.py migrate --noinput
-sudo -u gearstack .venv/bin/python manage.py collectstatic --noinput
-sudo -u gearstack .venv/bin/python manage.py createsuperuser
-```
-
-### Fase 3 — Servicio y proxy (1 hora)
-
-```bash
-sudo cp deploy/gearstack.service /etc/systemd/system/
-sudo systemctl daemon-reload
-sudo systemctl enable --now gearstack
-sudo systemctl status gearstack
-
-sudo cp deploy/nginx-site.conf /etc/nginx/sites-available/gearstack
-# editar server_name y las rutas del certificado
-sudo ln -s /etc/nginx/sites-available/gearstack /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d tu-dominio.cl -d www.tu-dominio.cl
-```
-
-### Fase 4 — Verificación (30 min)
-
-```bash
-cd /opt/gearstack
-./scripts/verify_deploy.sh
-```
-
-Comprobaciones manuales:
-
-```bash
-curl -I https://tu-dominio.cl/health/                    # 200
-curl -sI https://tu-dominio.cl/static/css/app.<hash>.css # 200 + gzip
-```
-
-Prueba funcional completa: crear cuenta → agregar ítem → búsqueda → CSV →
-llegar al muro de 30 ítems → botón de upgrade.
-
-### Fase 5 — Probar el pago de verdad (1 hora)
-
-El paso que más se salta la gente y el que más cuesta cuando falla:
-
-1. Configura en Flow/MercadoPago la URL de webhook
-   `https://tu-dominio.cl/billing/webhook/`.
-2. Pega el mismo secreto en el panel del proveedor y en
-   `BILLING_WEBHOOK_SECRET`.
-3. Compra con una tarjeta de prueba.
-4. Verifica que el plan pasó a `pro` (`manage.py shell` →
-   `Workspace.objects.get(...).plan`).
-5. Verifica que una firma inválida devuelve **400** y una firma válida sin
-   credenciales devuelve **503**.
+| **Flow.cl** | Sí. Requiere cuenta, cuenta bancaria e inicio de actividades. |
+| **Mercado Pago** | Sí, con cuenta de vendedor y una aplicación. |
+| **Khipu** | Sí, solo transferencias. |
+| **Stripe / Stripe Managed Payments** | No: Chile no es país soportado. |
+| **Lemon Squeezy** | Cerró los registros el 16-11-2026 y deja de procesar pagos el 31-03-2027; solo sirve para tiendas ya abiertas. |
 
 ---
 
-## 7. Qué NO hacer
+## 5. Variables de entorno
 
-- **No vender por email en frío.** El canal del plan (grupos de técnicos,
-  productoras, talleres) es el correcto; el email frío a desconocidos no
-  convierte en este rubro.
-- **No cobrar por instalar** (ver sección 2).
-- **No hacer una app móvil.** El plan lo excluye explícitamente y es la vía
-  más rápida de diluir el esfuerzo.
-- **No prometer el plan Estudio** hasta que existan usuarios múltiples.
-- **No tocar la AGPL.** Si alguien te pide volver a MIT, recuerda que el repo
-  ya estuvo público una hora con MIT; volver atrás no recupera nada.
-- **No subir la_KEY a git.** Ya aprendimos la lección con los scripts
-  temporales.
+| Variable | Para qué sirve |
+|---|---|
+| `BILLING_PROVIDER` | `mercadopago`, `flow`, `stripe` o `lemonsqueezy`. |
+| `BILLING_WEBHOOK_SECRET` | Secreto compartido con el proveedor para autenticar las notificaciones. |
+| `BILLING_CHECKOUT_URL` | A dónde se manda el usuario a pagar. |
+| `BILLING_MP_ACCESS_TOKEN` | Token de la API de Mercado Pago (para leer el pago). |
+| `BILLING_FLOW_API_KEY` / `BILLING_FLOW_SECRET_KEY` | Credenciales de Flow (para consultar el estado del pago). |
+| `BILLING_PRO_PRICE_LABEL` | Texto del precio mostrado en la web. |
+| `FREE_PLAN_ITEM_LIMIT` | Ítems permitidos en el plan gratuito. |
+| `ALLOW_MANUAL_PRO_ACTIVATION` | Solo para demostraciones. **`False` en producción**: activa un botón que marca el workspace como Pro sin pago. Con el flag apagado el endpoint responde **404**. |
 
----
-
-## 8. Métricas que importan
-
-Para un proyecto de una persona, estas cuatro:
-
-| Métrica | Por qué | Meta razonable |
-|---|---|---|
-| Registro → primer ítem | Si no crean un ítem, no van a pagar | > 60% |
-| Ítems por cuenta activa | Mide el apego real | > 8 de mediana |
-| Free → Pro | La conversión que paga las facturas | > 5% |
-| Horas de soporte por cliente | **El costo real que mata el margen** | < 30 min/mes |
-
-La cuarta es la que nadie mide y la que decide si esto es un negocio o un
-proyecto. Si cada cliente te cuesta 2 horas al mes, 20 clientes son 40 horas
-por 200.000 CLP: no es negocio.
+La guía completa de despliegue (variables, TLS, backups y verificación) está en
+[`docs/DEPLOY.md`](DEPLOY.md).
 
 ---
 
-## 9. Fuentes
+## 6. Fuentes
 
-- Lemon Squeezy: [Supported Countries](https://docs.lemonsqueezy.com/help/getting-started/supported-countries) ·
-  [Winding down](https://www.lemonsqueezy.com/blog/saying-goodbye-to-lemon-squeezy)
+- Flow: [API y firma de parámetros](https://developers.flow.cl/api) · [Suscripciones](https://web.flow.cl/es-cl/suscripciones-de-pago/)
+- Mercado Pago: [Webhooks y validación de firma](https://www.mercadopago.com.co/developers/en/docs/checkout-pro/additional-content/notifications/webhooks) · [Suscripciones](https://www.mercadopago.cl/herramientas-para-vender/suscripciones)
 - Stripe: [Managed Payments eligibility](https://docs.stripe.com/payments/managed-payments/eligibility)
-- Flow: [API y firma de parametros](https://developers.flow.cl/api) · [Suscripciones](https://web.flow.cl/es-cl/suscripciones-de-pago/)
-- Mercado Pago: [Webhooks y validacion de firma](https://www.mercadopago.com.co/developers/en/docs/checkout-pro/additional-content/notifications/webhooks) · [Suscripciones](https://www.mercadopago.cl/herramientas-para-vender/suscripciones)
-- SII: [Ley 21.713 y requisitos de inicio de actividades](https://www.sii.cl/
-contribuyentes/contribuyentes_individuales/chilenos_extranjero/iniciacion_de_actividades.htm)
-- Comisiones en Chile: [comparativa de pasarelas 2026](https://digitalizame.cl/comisiones-pasarelas-de-pago-chile/)
+- Lemon Squeezy: [Supported Countries](https://docs.lemonsqueezy.com/help/getting-started/supported-countries) · [Winding down](https://www.lemonsqueezy.com/blog/saying-goodbye-to-lemon-squeezy)

@@ -1,5 +1,7 @@
 """Forms for the inventory CRUD."""
 
+import re
+
 from django import forms
 
 from .models import Category, Item
@@ -112,3 +114,11 @@ class CategoryForm(forms.ModelForm):
             if exists:
                 raise forms.ValidationError("Ya existe una categoría con ese nombre.")
         return name
+
+    def clean_color_hex(self):
+        """El color se inyecta en un atributo style: solo se acepta un
+        hexadecimal de 6 digitos, nada de CSS arbitrario."""
+        value = (self.cleaned_data.get("color_hex") or "").strip()
+        if not re.fullmatch(r"#[0-9a-fA-F]{6}", value):
+            raise forms.ValidationError("Usa un color hexadecimal, por ejemplo #6366f1.")
+        return value

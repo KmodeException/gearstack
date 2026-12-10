@@ -7,10 +7,10 @@ requires-python = ">=3.12"
 license = "AGPL-3.0-only"
 license-files = ["LICENSE"]
 dependencies = [
-    "django>=6.0.3",
+    "django>=6.1.4",
     "django-environ>=0.14.0",
     "django-htmx>=1.29.0",
-    "faker>=40.8.0",
+    "faker>=40.69.0",
     "gunicorn>=27.0.1",
     "psycopg[binary]>=3.3.10",
     "whitenoise>=6.12.0",
